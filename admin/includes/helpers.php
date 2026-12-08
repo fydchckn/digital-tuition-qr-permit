@@ -917,3 +917,497 @@ function auditSummary(?string $json, int $maxLength = 140): string
         ? substr($text, 0, $maxLength - 3) . '...'
         : $text;
 }
+
+/**
+ * Allowed examination period statuses.
+ *
+ * @return string[]
+ */
+function examPeriodStatusValues(): array
+{
+    return ['draft', 'open', 'closed', 'completed'];
+}
+
+/**
+ * Human label for an examination period status.
+ */
+function examPeriodStatusLabel(string $status): string
+{
+    return match ($status) {
+        'draft'     => 'Draft',
+        'open'      => 'Open',
+        'closed'    => 'Closed',
+        'completed' => 'Completed',
+        default     => ucfirst($status),
+    };
+}
+
+/**
+ * Badge class for examination period status.
+ */
+function examPeriodStatusBadgeClass(string $status): string
+{
+    return match ($status) {
+        'draft'     => 'text-bg-secondary',
+        'open'      => 'text-bg-success',
+        'closed'    => 'text-bg-warning',
+        'completed' => 'text-bg-primary',
+        default     => 'text-bg-secondary',
+    };
+}
+
+/**
+ * Allowed semester/term values from the schema.
+ *
+ * @return string[]
+ */
+function semesterValues(): array
+{
+    return ['first', 'second', 'summer'];
+}
+
+function semesterLabel(string $semester): string
+{
+    return match ($semester) {
+        'first'  => 'First Semester',
+        'second' => 'Second Semester',
+        'summer' => 'Summer',
+        default  => ucfirst($semester),
+    };
+}
+
+/**
+ * Format a date value for display.
+ */
+function adminDate(?string $value): string
+{
+    if ($value === null || $value === '') {
+        return '—';
+    }
+
+    return $value;
+}
+
+/**
+ * Format money for display.
+ */
+function formatMoney(string|int|float $amount): string
+{
+    return number_format((float) $amount, 2, '.', ',');
+}
+
+/**
+ * Validate an examination period form.
+ *
+ * @return array{values: array<string, string>, errors: array<string, string>}
+ */
+function validateExamPeriodData(array $input, PDO $pdo, ?int $excludeId = null): array
+{
+    $values = [
+        'name'                      => adminInput($input, 'name'),
+        'school_year'               => adminInput($input, 'school_year'),
+        'semester'                  => adminInput($input, 'semester'),
+        'assessment_due_date'       => adminInput($input, 'assessment_due_date'),
+        'payment_cutoff_date'       => adminInput($input, 'payment_cutoff_date'),
+        'exam_start_date'           => adminInput($input, 'exam_start_date'),
+        'exam_end_date'             => adminInput($input, 'exam_end_date'),
+        'permit_validity_start_date' => adminInput($input, 'permit_validity_start_date'),
+        'permit_validity_end_date'  => adminInput($input, 'permit_validity_end_date'),
+        'status'                    => adminInput($input, 'status') ?: 'draft',
+    ];
+
+    $errors = [];
+
+    if ($values['name'] === '') {
+        $errors['name'] = 'Examination period name is required.';
+    } elseif (strlen($values['name']) > 150) {
+        $errors['name'] = 'Name must be 150 characters or fewer.';
+    }
+
+    if ($values['school_year'] === '') {
+        $errors['school_year'] = 'School year is required.';
+    } elseif (!preg_match('/^\d{4}-\d{4}$/', $values['school_year'])) {
+        $errors['school_year'] = 'Use the format YYYY-YYYY (for example 2026-2027).';
+    } else {
+        [$startYear, $endYear] = array_map('intval', explode('-', $values['school_year']));
+        if ($endYear !== $startYear + 1) {
+            $errors['school_year'] = 'The school year end must be one year after the start.';
+        }
+    }
+
+    if (!in_array($values['semester'], semesterValues(), true)) {
+        $errors['semester'] = 'Select a valid term/semester.';
+    }
+
+    if (!in_array($values['status'], examPeriodStatusValues(), true)) {
+        $errors['status'] = 'Select a valid status.';
+    }
+
+    $startDate = null;
+    $endDate = null;
+    $dueDate = null;
+    $cutoffDate = null;
+    $permitStart = null;
+    $permitEnd = null;
+
+    if ($values['exam_start_date'] === '') {
+        $errors['exam_start_date'] = 'Exam start date is required.';
+    } elseif (!isValidDate($values['exam_start_date'])) {
+        $errors['exam_start_date'] = 'Enter a valid exam start date.';
+    } else {
+        $startDate = $values['exam_start_date'];
+    }
+
+    if ($values['exam_end_date'] === '') {
+        $errors['exam_end_date'] = 'Exam end date is required.';
+    } elseif (!isValidDate($values['exam_end_date'])) {
+        $errors['exam_end_date'] = 'Enter a valid exam end date.';
+    } else {
+        $endDate = $values['exam_end_date'];
+    }
+
+    if ($startDate !== null && $endDate !== null && $endDate < $startDate) {
+        $errors['exam_end_date'] = 'Exam end date must be on or after the exam start date.';
+    }
+
+    if ($values['assessment_due_date'] !== '') {
+        if (!isValidDate($values['assessment_due_date'])) {
+            $errors['assessment_due_date'] = 'Enter a valid payment due date.';
+        } else {
+            $dueDate = $values['assessment_due_date'];
+            if ($endDate !== null && $dueDate > $endDate) {
+                $errors['assessment_due_date'] = 'Payment due date must not be after the exam end date.';
+            }
+        }
+    }
+
+    if ($values['payment_cutoff_date'] !== '') {
+        if (!isValidDate($values['payment_cutoff_date'])) {
+            $errors['payment_cutoff_date'] = 'Enter a valid payment cutoff date.';
+        } else {
+            $cutoffDate = $values['payment_cutoff_date'];
+            if ($dueDate !== null && $cutoffDate < $dueDate) {
+                $errors['payment_cutoff_date'] = 'Payment cutoff date must be on or after the payment due date.';
+            }
+            if ($endDate !== null && $cutoffDate > $endDate) {
+                $errors['payment_cutoff_date'] = 'Payment cutoff date must not be after the exam end date.';
+            }
+        }
+    }
+
+    if ($values['permit_validity_start_date'] !== '') {
+        if (!isValidDate($values['permit_validity_start_date'])) {
+            $errors['permit_validity_start_date'] = 'Enter a valid permit validity start date.';
+        } else {
+            $permitStart = $values['permit_validity_start_date'];
+        }
+    }
+
+    if ($values['permit_validity_end_date'] !== '') {
+        if (!isValidDate($values['permit_validity_end_date'])) {
+            $errors['permit_validity_end_date'] = 'Enter a valid permit validity end date.';
+        } else {
+            $permitEnd = $values['permit_validity_end_date'];
+        }
+    }
+
+    if (($permitStart === null) !== ($permitEnd === null)) {
+        $errors['permit_validity_end_date'] = $errors['permit_validity_end_date'] ?? 'Set both permit validity start and end dates, or leave both blank.';
+        $errors['permit_validity_start_date'] = $errors['permit_validity_start_date'] ?? 'Set both permit validity start and end dates, or leave both blank.';
+    }
+
+    if ($permitStart !== null && $permitEnd !== null) {
+        if ($permitEnd < $permitStart) {
+            $errors['permit_validity_end_date'] = 'Permit validity end date must be on or after the start date.';
+        }
+        if ($endDate !== null && $permitStart > $endDate) {
+            $errors['permit_validity_start_date'] = 'Permit validity start date must not be after the exam end date.';
+        }
+        if ($startDate !== null && $permitEnd < $startDate) {
+            $errors['permit_validity_end_date'] = 'Permit validity end date must not be before the exam start date.';
+        }
+    }
+
+    if ($errors === []) {
+        $sql = 'SELECT id FROM examination_periods
+                WHERE name = :name AND school_year = :school_year AND semester = :semester';
+        $params = [
+            'name'        => $values['name'],
+            'school_year' => $values['school_year'],
+            'semester'    => $values['semester'],
+        ];
+
+        if ($excludeId !== null) {
+            $sql .= ' AND id <> :id';
+            $params['id'] = $excludeId;
+        }
+
+        $statement = $pdo->prepare($sql . ' LIMIT 1');
+        $statement->execute($params);
+
+        if ($statement->fetchColumn() !== false) {
+            $errors['name'] = 'An examination period with the same name, school year, and term already exists.';
+        }
+    }
+
+    return ['values' => $values, 'errors' => $errors];
+}
+
+/**
+ * Check if a Y-m-d date string is valid.
+ */
+function isValidDate(string $value): bool
+{
+    $date = DateTimeImmutable::createFromFormat('Y-m-d', $value);
+    $errors = DateTimeImmutable::getLastErrors();
+
+    if ($date === false) {
+        return false;
+    }
+
+    if (is_array($errors) && (($errors['warning_count'] ?? 0) > 0 || ($errors['error_count'] ?? 0) > 0)) {
+        return false;
+    }
+
+    return $date->format('Y-m-d') === $value;
+}
+
+/**
+ * Load examination periods for select boxes.
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function examinationPeriodOptions(PDO $pdo, bool $activeOnly = false): array
+{
+    $sql = 'SELECT id, name, school_year, semester, status, exam_start_date, exam_end_date, assessment_due_date
+            FROM examination_periods';
+
+    if ($activeOnly) {
+        $sql .= " WHERE status IN ('draft', 'open')";
+    }
+
+    $sql .= ' ORDER BY exam_start_date DESC, id DESC';
+
+    return $pdo->query($sql)->fetchAll();
+}
+
+function examPeriodLabel(array $period): string
+{
+    return (string) $period['name']
+        . ' (' . (string) $period['school_year'] . ', ' . semesterLabel((string) $period['semester']) . ')';
+}
+
+/**
+ * Validate a fee schedule form.
+ *
+ * @return array{values: array<string, mixed>, errors: array<string, string>}
+ */
+function validateFeeScheduleData(
+    array $input,
+    PDO $pdo,
+    ?int $excludeId = null,
+    ?int $currentPeriodId = null,
+    ?int $currentProgramId = null
+): array {
+    $yearLevelRaw = adminInput($input, 'year_level');
+    $sectionRaw = adminInput($input, 'section');
+
+    $values = [
+        'examination_period_id' => (int) ($input['examination_period_id'] ?? 0),
+        'program_id'            => (int) ($input['program_id'] ?? 0),
+        'year_level'            => $yearLevelRaw === '' ? null : (int) $yearLevelRaw,
+        'section'               => $sectionRaw === '' ? null : $sectionRaw,
+        'name'                  => adminInput($input, 'name') ?: 'Examination Fee',
+        'amount'                => adminInput($input, 'amount'),
+        'is_active'             => adminInput($input, 'is_active') ?: '1',
+    ];
+
+    $errors = [];
+
+    if ($values['examination_period_id'] <= 0) {
+        $errors['examination_period_id'] = 'Select an examination period.';
+    } else {
+        $statement = $pdo->prepare('SELECT id, status FROM examination_periods WHERE id = :id LIMIT 1');
+        $statement->execute(['id' => $values['examination_period_id']]);
+        $period = $statement->fetch();
+
+        if ($period === false) {
+            $errors['examination_period_id'] = 'The selected examination period does not exist.';
+        } elseif ((int) $period['id'] !== (int) $currentPeriodId && in_array((string) $period['status'], ['closed', 'completed'], true)) {
+            $errors['examination_period_id'] = 'Choose an examination period that is not closed or completed.';
+        }
+    }
+
+    if ($values['program_id'] <= 0) {
+        $errors['program_id'] = 'Select a program.';
+    } else {
+        $statement = $pdo->prepare('SELECT id, is_active FROM programs WHERE id = :id LIMIT 1');
+        $statement->execute(['id' => $values['program_id']]);
+        $program = $statement->fetch();
+
+        if ($program === false) {
+            $errors['program_id'] = 'The selected program does not exist.';
+        } elseif ((int) $program['is_active'] !== 1 && (int) $program['id'] !== (int) $currentProgramId) {
+            $errors['program_id'] = 'Choose an active program.';
+        }
+    }
+
+    if ($yearLevelRaw !== '' && !in_array($values['year_level'], yearLevelOptions(), true)) {
+        $errors['year_level'] = 'Select a valid year level, or leave blank for all year levels.';
+    }
+
+    if ($values['section'] !== null && strlen($values['section']) > 50) {
+        $errors['section'] = 'Section must be 50 characters or fewer.';
+    }
+
+    if ($values['name'] === '') {
+        $errors['name'] = 'Fee name is required.';
+    } elseif (strlen($values['name']) > 100) {
+        $errors['name'] = 'Fee name must be 100 characters or fewer.';
+    }
+
+    if ($values['amount'] === '') {
+        $errors['amount'] = 'Amount is required.';
+    } elseif (!preg_match('/^\d+(\.\d{1,2})?$/', $values['amount'])) {
+        $errors['amount'] = 'Enter a valid amount with up to two decimal places.';
+    } elseif ((float) $values['amount'] < 0) {
+        $errors['amount'] = 'Amount cannot be negative.';
+    } elseif ((float) $values['amount'] > 9999999999.99) {
+        $errors['amount'] = 'Amount is too large.';
+    }
+
+    if (!in_array($values['is_active'], ['0', '1'], true)) {
+        $errors['is_active'] = 'Select a valid status.';
+    }
+
+    if ($errors === [] && $values['examination_period_id'] > 0 && $values['program_id'] > 0) {
+        $yearKey = $values['year_level'] ?? 0;
+        $sectionKey = $values['section'] ?? '';
+        $sql = 'SELECT id FROM fee_schedules
+                WHERE examination_period_id = :period_id
+                  AND program_id = :program_id
+                  AND year_level_key = :year_level_key
+                  AND section_key = :section_key';
+        $params = [
+            'period_id'      => $values['examination_period_id'],
+            'program_id'     => $values['program_id'],
+            'year_level_key' => $yearKey,
+            'section_key'    => $sectionKey,
+        ];
+
+        if ($excludeId !== null) {
+            $sql .= ' AND id <> :id';
+            $params['id'] = $excludeId;
+        }
+
+        $statement = $pdo->prepare($sql . ' LIMIT 1');
+        $statement->execute($params);
+
+        if ($statement->fetchColumn() !== false) {
+            $errors['program_id'] = 'A fee schedule for this examination period/program/year/section scope already exists.';
+        }
+    }
+
+    return ['values' => $values, 'errors' => $errors];
+}
+
+function feeScheduleAuditValues(array $row): array
+{
+    $yearLevel = $row['year_level'] ?? null;
+    $section = $row['section'] ?? null;
+
+    return [
+        'examination_period_id' => (int) ($row['examination_period_id'] ?? 0),
+        'program_id'            => (int) ($row['program_id'] ?? 0),
+        'year_level'            => $yearLevel === null || $yearLevel === '' ? null : (int) $yearLevel,
+        'section'               => $section === null || $section === '' ? null : (string) $section,
+        'name'                  => (string) ($row['name'] ?? ''),
+        'amount'                => (string) ($row['amount'] ?? '0.00'),
+        'is_active'             => (int) ($row['is_active'] ?? 0),
+    ];
+}
+
+function examPeriodAuditValues(array $row): array
+{
+    return [
+        'name'                       => (string) ($row['name'] ?? ''),
+        'school_year'                => (string) ($row['school_year'] ?? ''),
+        'semester'                   => (string) ($row['semester'] ?? ''),
+        'assessment_due_date'        => $row['assessment_due_date'] ?? null,
+        'payment_cutoff_date'        => $row['payment_cutoff_date'] ?? null,
+        'exam_start_date'            => (string) ($row['exam_start_date'] ?? ''),
+        'exam_end_date'              => (string) ($row['exam_end_date'] ?? ''),
+        'permit_validity_start_date' => $row['permit_validity_start_date'] ?? null,
+        'permit_validity_end_date'   => $row['permit_validity_end_date'] ?? null,
+        'status'                     => (string) ($row['status'] ?? ''),
+    ];
+}
+
+function assessmentStatusBadgeClass(string $status): string
+{
+    return match ($status) {
+        'unpaid'    => 'text-bg-danger',
+        'partial'   => 'text-bg-warning',
+        'paid'      => 'text-bg-success',
+        'cancelled' => 'text-bg-secondary',
+        default     => 'text-bg-secondary',
+    };
+}
+
+/**
+ * Pick the most specific active fee schedule for a student.
+ *
+ * Priority: exact year+section, then year+all sections, then all years+section, then all/all.
+ *
+ * @param array<int, array<string, mixed>> $feeList
+ */
+function selectMatchingFeeSchedule(array $feeList, int $programId, int $yearLevel, string $section): ?array
+{
+    $best = null;
+    $bestScore = -1;
+    $bestActive = false;
+    $sectionNorm = strtolower(trim($section));
+
+    foreach ($feeList as $fee) {
+        if ((int) $fee['program_id'] !== $programId) {
+            continue;
+        }
+
+        $feeYear = $fee['year_level'] !== null ? (int) $fee['year_level'] : null;
+        $feeSection = $fee['section'] !== null ? trim((string) $fee['section']) : '';
+        $feeSectionNorm = strtolower($feeSection);
+
+        if ($feeYear !== null && $feeYear !== $yearLevel) {
+            continue;
+        }
+        if ($feeSection !== '' && $feeSectionNorm !== $sectionNorm) {
+            continue;
+        }
+
+        $score = 0;
+        if ($feeYear !== null) {
+            $score += 2;
+        }
+        if ($feeSection !== '') {
+            $score += 1;
+        }
+
+        $isActive = (int) ($fee['is_active'] ?? 0) === 1;
+        $isBetter = false;
+        if ($best === null) {
+            $isBetter = true;
+        } elseif ($isActive && !$bestActive) {
+            $isBetter = true;
+        } elseif ($isActive === $bestActive && $score > $bestScore) {
+            $isBetter = true;
+        }
+
+        if ($isBetter) {
+            $best = $fee;
+            $bestScore = $score;
+            $bestActive = $isActive;
+        }
+    }
+
+    return $best;
+}

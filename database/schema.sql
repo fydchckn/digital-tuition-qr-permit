@@ -133,34 +133,46 @@ CREATE TABLE staff_profiles (
 -- Example: "Preliminary Examination", "2026-2027", "first".
 -- ---------------------------------------------------------------------
 CREATE TABLE examination_periods (
-    id                  INT UNSIGNED NOT NULL AUTO_INCREMENT,
-    name                VARCHAR(150) NOT NULL,
-    school_year         VARCHAR(20) NOT NULL,
-    semester            ENUM('first', 'second', 'summer') NOT NULL,
-    assessment_due_date DATE NULL,
-    exam_start_date     DATE NOT NULL,
-    exam_end_date       DATE NOT NULL,
-    status              ENUM('draft', 'open', 'closed', 'completed') NOT NULL DEFAULT 'draft',
-    created_at          TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at          TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    id                        INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    name                      VARCHAR(150) NOT NULL,
+    school_year               VARCHAR(20) NOT NULL,
+    semester                  ENUM('first', 'second', 'summer') NOT NULL,
+    assessment_due_date       DATE NULL,
+    payment_cutoff_date       DATE NULL,
+    exam_start_date           DATE NOT NULL,
+    exam_end_date             DATE NOT NULL,
+    permit_validity_start_date DATE NULL,
+    permit_validity_end_date  DATE NULL,
+    status                    ENUM('draft', 'open', 'closed', 'completed') NOT NULL DEFAULT 'draft',
+    created_at                TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at                TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
     PRIMARY KEY (id),
     UNIQUE KEY uq_exam_periods_name_term (name, school_year, semester),
     KEY idx_exam_periods_status_dates (status, exam_start_date, exam_end_date),
 
     CONSTRAINT chk_exam_periods_dates
-        CHECK (exam_end_date >= exam_start_date)
+        CHECK (exam_end_date >= exam_start_date),
+    CONSTRAINT chk_exam_periods_payment_dates
+        CHECK (payment_cutoff_date IS NULL OR assessment_due_date IS NULL OR payment_cutoff_date >= assessment_due_date),
+    CONSTRAINT chk_exam_periods_permit_dates
+        CHECK (permit_validity_start_date IS NULL OR permit_validity_end_date IS NULL OR permit_validity_end_date >= permit_validity_start_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
 -- 6. FEE SCHEDULES
 -- The examination fee for one program in one examination period.
--- One program can have at most one fee schedule per examination period.
+-- Optional year_level/section scope allows program-specific differences.
+-- NULL year_level/section means "all" for that dimension.
 -- ---------------------------------------------------------------------
 CREATE TABLE fee_schedules (
     id                    INT UNSIGNED NOT NULL AUTO_INCREMENT,
     examination_period_id INT UNSIGNED NOT NULL,
     program_id            INT UNSIGNED NOT NULL,
+    year_level            TINYINT UNSIGNED NULL,
+    section               VARCHAR(50) NULL,
+    year_level_key        TINYINT UNSIGNED GENERATED ALWAYS AS (COALESCE(year_level, 0)) STORED,
+    section_key           VARCHAR(50) GENERATED ALWAYS AS (COALESCE(section, '')) STORED,
     name                  VARCHAR(100) NOT NULL DEFAULT 'Examination Fee',
     amount                DECIMAL(12,2) NOT NULL,
     is_active             TINYINT(1) NOT NULL DEFAULT 1,
@@ -168,7 +180,8 @@ CREATE TABLE fee_schedules (
     updated_at            TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
     PRIMARY KEY (id),
-    UNIQUE KEY uq_fee_schedules_period_program (examination_period_id, program_id),
+    UNIQUE KEY uq_fee_schedules_scope (examination_period_id, program_id, year_level_key, section_key),
+    KEY idx_fee_schedules_period (examination_period_id),
     KEY idx_fee_schedules_program (program_id),
     KEY idx_fee_schedules_active (is_active),
 
@@ -179,7 +192,9 @@ CREATE TABLE fee_schedules (
         FOREIGN KEY (program_id) REFERENCES programs (id)
         ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT chk_fee_schedules_amount
-        CHECK (amount >= 0)
+        CHECK (amount >= 0),
+    CONSTRAINT chk_fee_schedules_year_level
+        CHECK (year_level IS NULL OR (year_level >= 1 AND year_level <= 6))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------

@@ -43,6 +43,24 @@ function adminNavItems(): array
             'description' => 'Programs, year levels, sections',
         ],
         [
+            'key'         => 'periods',
+            'label'       => 'Examination Periods',
+            'path'        => 'examination-periods.php',
+            'description' => 'Manage examination schedules',
+        ],
+        [
+            'key'         => 'fees',
+            'label'       => 'Fee Schedules',
+            'path'        => 'fee-schedules.php',
+            'description' => 'Configure examination fees',
+        ],
+        [
+            'key'         => 'assessments',
+            'label'       => 'Assessments',
+            'path'        => 'assessments.php',
+            'description' => 'Preview and generate assessments',
+        ],
+        [
             'key'         => 'import',
             'label'       => 'Student CSV Import',
             'path'        => 'student-import.php',
