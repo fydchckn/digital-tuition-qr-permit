@@ -86,6 +86,56 @@ code {
     box-shadow: 0 0 0 0.2rem rgba(20, 83, 45, 0.15);
 }
 
+/* ------------------------------------------------------------------
+   Task 3A admin module
+   ------------------------------------------------------------------ */
+
+.admin-sidebar-card {
+    position: sticky;
+    top: 1rem;
+}
+
+.admin-sidebar-card .nav-link {
+    color: #1f2937;
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+}
+
+.admin-sidebar-card .nav-link:hover {
+    background: rgba(20, 83, 45, 0.08);
+    color: var(--brand-primary);
+}
+
+.admin-sidebar-card .nav-link.active {
+    background: var(--brand-primary);
+    color: #ffffff;
+}
+
+.summary-card {
+    border-left: 4px solid var(--brand-primary);
+}
+
+.table > :not(caption) > * > * {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+}
+
+.password-toggle-btn {
+    min-width: 2.75rem;
+    line-height: 1;
+}
+
+.password-toggle-btn svg {
+    display: block;
+    margin: 0 auto;
+}
+
+@media (max-width: 991.98px) {
+    .admin-sidebar-card {
+        position: static;
+    }
+}
+
 @media (max-width: 575.98px) {
     .display-6 {
         font-size: 2rem;

@@ -1,0 +1,3 @@
+# Admin helpers are PHP includes only.
+# They must never be requested directly through the browser.
+Require all denied

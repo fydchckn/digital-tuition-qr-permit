@@ -6,9 +6,10 @@ PHP**, **MySQL**, **PDO**, **HTML**, **CSS**, **JavaScript**, **Bootstrap**, and
 **XAMPP**.
 
 > This repository currently contains **Task 1: Project Foundation and Database
-> Setup** and **Task 2: Authentication and Role-Based Access Control**.
-> Dashboards, payment processing, QR generation, and scanning are intentionally
-> not implemented yet.
+> Setup**, **Task 2: Authentication and Role-Based Access Control**, and
+> **Task 3A: Admin User and Academic Record Management**.
+> Payment processing, QR generation, and scanning are intentionally not
+> implemented yet.
 
 ---
 
@@ -44,7 +45,24 @@ Laravel, or any other framework.
 ```text
 digital-tuition-qr-permit/
 │
-├── admin/index.php            # Admin placeholder page (Task 2)
+├── admin/
+│   ├── index.php              # Admin dashboard (Task 3A)
+│   ├── users.php              # User account list, search, filter, activate/deactivate
+│   ├── user-form.php          # Create/edit user account and role
+│   ├── students.php           # Student list, search, filter, activate/deactivate
+│   ├── student-form.php       # Create/edit student account and academic profile
+│   ├── student-import.php     # Two-step CSV preview and import
+│   ├── staff.php              # Staff list, search, filter, activate/deactivate
+│   ├── staff-form.php         # Create/edit staff account and profile
+│   ├── programs.php           # Program list and year/section breakdown
+│   ├── program-form.php       # Create/edit program
+│   ├── audit.php              # Read-only audit log viewer
+│   └── includes/
+│       ├── layout.php         # Admin sidebar and page layout
+│       ├── helpers.php        # Validation, audit, profile, and UI helpers
+│       ├── student_import.php # CSV parsing and row validation
+│       └── .htaccess          # Blocks direct browser access
+│
 ├── student/index.php          # Student placeholder page (Task 2)
 ├── teacher/index.php          # Teacher/Proctor placeholder page (Task 2)
 ├── cashier/index.php          # Cashier placeholder page (Task 2)
@@ -65,14 +83,17 @@ digital-tuition-qr-permit/
 │
 ├── assets/
 │   ├── css/
-│   │   └── style.css          # Shared page styling
+│   │   └── style.css          # Shared page and admin styling
 │   ├── js/
 │   │   └── main.js            # Minimal shared JavaScript
-│   └── images/                # Future images and icons
+│   ├── images/                # Future images and icons
+│   └── samples/
+│       └── student-import-sample.csv # Fictional CSV import sample
 │
 ├── database/
 │   ├── schema.sql             # Complete MySQL schema
 │   ├── create_test_accounts.php # Local test accounts (CLI only)
+│   ├── create_sample_programs.php # Local sample programs (CLI only)
 │   └── .htaccess              # Blocks direct browser access
 │
 ├── index.php                  # Home page and DB status check
@@ -82,8 +103,9 @@ digital-tuition-qr-permit/
 └── .gitignore                 # Keeps local secrets and temp files out of Git
 ```
 
-The four role folders now contain placeholder `index.php` pages that are
-protected by role checks. Real dashboard features are added in later tasks.
+The admin folder now contains the Task 3A management module. The student,
+teacher, and cashier folders still contain role-protected placeholder pages
+whose features belong to later tasks.
 
 ---
 
@@ -438,6 +460,7 @@ Additional checks:
 
 - Passwords hashed with `password_hash(..., PASSWORD_DEFAULT)`.
 - Passwords checked with `password_verify()`.
+- Password fields include an eye icon to show or hide the entered value.
 - PDO prepared statements for all database queries.
 - Session ID regenerated after login to prevent session fixation.
 - Session cookie uses `HttpOnly` and `SameSite=Lax`; `Secure` is enabled
@@ -468,26 +491,228 @@ Additional checks:
 
 ---
 
-## 11. What Is Not Implemented Yet
+## 11. Task 3A: Admin User and Academic Record Management
+
+### 11.1 Completed scope
+
+The admin module now includes:
+
+- Admin-only dashboard with real database counts.
+- Sidebar navigation and logout.
+- User account list, search, role/status filters, create, edit, role assignment,
+  activation, and deactivation.
+- Student account and academic profile management.
+- Staff account and staff profile management.
+- Program create/edit/activate/deactivate and year-level/section breakdown.
+- Two-step student CSV import with validation preview and row results.
+- Append-only audit logging and a read-only audit log viewer.
+
+Task 3A does **not** include examination periods, fee schedules, assessments,
+payments, QR generation, scanning, notifications, or reports.
+
+### 11.2 Admin files
+
+| File | Purpose |
+|---|---|
+| `admin/index.php` | Dashboard with active-user, student, staff, and program counts |
+| `admin/users.php` | User list, search, role/status filters, activate/deactivate |
+| `admin/user-form.php` | Create/edit any user account and assign its role |
+| `admin/students.php` | Student list, search, program/status filters, activate/deactivate |
+| `admin/student-form.php` | Create/edit student account and `student_profiles` row |
+| `admin/student-import.php` | CSV upload, preview, confirmation, and import report |
+| `admin/staff.php` | Staff list, search, role/status filters, activate/deactivate |
+| `admin/staff-form.php` | Create/edit staff account and `staff_profiles` row |
+| `admin/programs.php` | Program list plus year-level/section breakdown |
+| `admin/program-form.php` | Create/edit program and its active status |
+| `admin/audit.php` | Read-only audit log viewer |
+| `admin/includes/layout.php` | Admin sidebar, flash messages, page start/end |
+| `admin/includes/helpers.php` | Validation, role/status helpers, audit writer, profile upserts |
+| `admin/includes/student_import.php` | CSV parsing, MIME checks, duplicate detection, row validation |
+| `assets/samples/student-import-sample.csv` | Fictional sample file for development |
+
+### 11.3 Database changes
+
+**No schema changes were required for Task 3A.** The existing Task 1 schema already
+supports every feature:
+
+- `users` stores accounts, roles, statuses, and password hashes.
+- `student_profiles` stores student number, program, year level, and section.
+- `staff_profiles` stores employee number, position, department, and contact details.
+- `programs` stores program code, name, description, and active status.
+- `audit_logs` stores append-only audit records.
+
+Year level is stored as a number on `student_profiles`. Section is stored as
+free text on `student_profiles`; there is intentionally **no separate section
+table**. Section suggestions come from values already used by students.
+
+### 11.4 Security and data rules
+
+- Every admin page starts with `requireRole('admin')`.
+- All forms use the existing session CSRF token.
+- All database queries use PDO prepared statements.
+- All displayed values pass through the existing `e()` escaping helper.
+- New passwords use `password_hash(..., PASSWORD_DEFAULT)` and are never displayed.
+- The admin cannot deactivate, suspend, or remove the admin role from their own account.
+- The last active administrator cannot be deactivated, suspended, or demoted.
+- Accounts and academic records are never hard-deleted by the application.
+- Program deactivation keeps all existing student profiles and history.
+- Staff and student profiles are linked one-to-one with the existing `users` row.
+- Audit rows are append-only; the database triggers block updates and deletes.
+- Direct browser access to `admin/includes/` is blocked by `.htaccess`.
+
+### 11.5 How to use the admin module
+
+1. Log in as an administrator.
+2. Open `admin/index.php`.
+3. Use the sidebar to open **User Accounts**, **Student Records**,
+   **Staff Records**, **Programs & Sections**, **Student CSV Import**, or
+   **Audit Log**.
+
+**User Accounts:** create an account, assign one of the four roles, set an initial
+password, and use the Activate/Deactivate button in the list. Editing an account
+with a blank password keeps the existing password.
+
+**Student Records:** use **Add Student** to create the login and academic profile
+together. Use **Add Profile** when an existing student account has no profile.
+Student numbers must be unique. The edit form updates the profile in place, so
+assessment and payment history is preserved.
+
+**Staff Records:** create teacher/proctor, cashier, or administrator staff. Each
+staff profile uses the existing employee number uniqueness rule and remains linked
+to its single user account. **Add Profile** is available for staff accounts created
+before Task 3A.
+
+**Programs & Sections:** add or edit programs, activate/deactivate them, and review
+student counts by year level and section. Inactive programs can still be viewed,
+but new student profiles must use an active program.
+
+If the Program dropdown is empty, no programs have been created yet. Create one
+under **Programs & Sections → Add Program**. For local development, you can also
+seed a small set of fictional programs:
+
+```powershell
+C:\xampp\php\php.exe database\create_sample_programs.php
+```
+
+The script is safe to run more than once; it skips program codes that already exist.
+
+**Student CSV Import:** upload a `.csv` file, review the validation summary, then
+confirm the import. Valid rows are inserted in one transaction with savepoints;
+rejected rows are listed with reasons. Imported accounts start **inactive** with an
+unknown placeholder password, so the administrator must edit each imported student,
+set a password, and activate the account before login is possible.
+
+**Audit Log:** read-only list of administrator actions. Use the filters to find an
+action, actor, or entity. There are no edit or delete controls.
+
+### 11.6 CSV import format
+
+Required columns:
+
+```text
+full_name,username,email,student_number,program_code,year_level
+```
+
+Optional columns:
+
+```text
+section,contact_number,address
+```
+
+Complete example:
+
+```csv
+full_name,username,email,student_number,program_code,year_level,section,contact_number,address
+Sample Student One,student.sample01,student.sample01@example.com,2026-0001,BSIT,1,1-A,09170000001,Sample City
+Sample Student Two,student.sample02,student.sample02@example.com,2026-0002,BSIT,2,2-B,09170000002,Sample City
+```
+
+A downloadable fictional sample is included at
+`assets/samples/student-import-sample.csv`.
+
+**Before importing:** create the referenced program code (for example `BSIT`) and
+make sure it is active. Use fictional students only during development.
+
+Import rules:
+
+- Only `.csv` files up to 2 MB and up to 300 data rows are accepted.
+- Required columns are checked before any row is imported.
+- Student numbers, usernames, and emails must be unique in the file and database.
+- Program codes must exist and be active.
+- Year level must be 1–6.
+- Invalid and duplicate rows are shown in the preview and cannot be silently skipped.
+- Confirming the import revalidates every row before inserting.
+- The whole import uses a database transaction; each row uses a savepoint.
+- Successful and rejected row counts are reported after import.
+- The import is written to `audit_logs`.
+
+### 11.7 Task 3A testing checklist
+
+Start Apache and MySQL, then open
+<http://localhost/digital-tuition-qr-permit/>.
+
+| # | Test | Expected result |
+|---|---|---|
+| 1 | Log in as Admin and open `admin/index.php` | Dashboard loads with summary cards and sidebar |
+| 2 | While logged in as Student, open `admin/index.php` | HTTP 403 Access Denied |
+| 3 | While logged in as Teacher, open `admin/index.php` | HTTP 403 Access Denied |
+| 4 | While logged in as Cashier, open `admin/index.php` | HTTP 403 Access Denied |
+| 5 | **User Accounts → Create User** | New account appears in the list |
+| 6 | Edit that account and change its role | New role is shown and saved |
+| 7 | Use **Deactivate** then **Activate** on the account | Status changes in the list and database |
+| 8 | **Student Records → Add Student**, then edit it | Account and profile are created/updated; history remains |
+| 9 | Try to create another student with the same student number | Validation error; no duplicate profile is created |
+| 10 | **Staff Records → Create Staff**, then edit it | Account and staff profile are created/updated |
+| 11 | **Programs & Sections → Add Program**, edit it, deactivate/reactivate it | Program changes and status are saved |
+| 12 | **Student CSV Import** with valid sample rows | Preview shows valid rows; confirm imports them |
+| 13 | Import a file with a duplicate number and an invalid program code | Both rows are rejected with reasons; valid rows still import |
+| 14 | Open **Audit Log** after making changes | New entries show the actor, action, entity, and old/new values |
+| 15 | Log out, then open `admin/index.php` directly | Redirected to `login.php`; login still works normally |
+
+Additional checks:
+
+- Try to deactivate your own admin account → blocked with a message.
+- Try to remove the last active administrator → blocked with a message.
+- Submit an admin form with the CSRF token removed → rejected.
+- Upload a `.txt` file or a CSV missing required columns → rejected with a message.
+- Open `admin/includes/helpers.php` directly → **403 Forbidden** under Apache.
+
+### 11.8 Known limitations
+
+- Lists show up to 200 matching records; pagination is not implemented yet.
+- Role changes require the affected user to log out and log in again because the
+  current role is stored in the session.
+- Passwords for imported CSV accounts must be set manually, one student at a time,
+  through the edit form.
+- CSV import intentionally supports only the documented columns and 300 rows.
+- There is no password reset, email notification, login rate limiting, or lockout.
+- There is no undo action. Deactivation is used instead of hard deletion.
+- The PHP built-in server ignores `.htaccess`; use Apache for the complete setup.
+
+---
+
+## 12. What Is Not Implemented Yet
 
 The following modules are for later tasks and are intentionally absent:
 
 - Student dashboard features
-- Admin management features
 - Teacher QR scanner
 - Cashier payment processing
 - Payment gateway integration
 - QR code generation
-- Examination fee management
+- Examination period management
+- Fee schedule and assessment management
 - Notifications
-- Reports
+- Reports and exports beyond the CSV student import
+- Refund processing
 
 ---
 
-## 12. What to Do Next
+## 13. What to Do Next
 
-1. Run `C:\xampp\php\php.exe database\create_test_accounts.php`.
-2. Test all four roles using the checklist in section 10.6.
+1. Run `C:\xampp\php\php.exe database\create_test_accounts.php` if the test accounts
+   were removed or need a password refresh.
+2. Test all four roles using the checklists in sections 10.6 and 11.7.
 3. Confirm that cross-role pages return **HTTP 403**.
-4. Review the authentication files with your team.
-5. Wait for approval before starting **Task 3**.
+4. Review the admin module and audit log with your team.
+5. Wait for approval before starting **Task 3B**.

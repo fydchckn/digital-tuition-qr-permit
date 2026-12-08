@@ -1,0 +1,4 @@
+full_name,username,email,student_number,program_code,year_level,section,contact_number,address
+Sample Student One,student.sample01,student.sample01@example.com,2026-0001,BSIT,1,1-A,09170000001,Sample City
+Sample Student Two,student.sample02,student.sample02@example.com,2026-0002,BSIT,2,2-B,09170000002,Sample City
+Sample Student Three,student.sample03,student.sample03@example.com,2026-0003,BSIT,3,3-A,09170000003,Sample City
