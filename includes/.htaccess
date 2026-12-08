@@ -1,0 +1,3 @@
+# Block direct browser access to shared include files.
+# These files are meant to be included by application pages.
+Require all denied

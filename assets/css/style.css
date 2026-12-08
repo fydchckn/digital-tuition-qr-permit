@@ -1,6 +1,6 @@
 /* ------------------------------------------------------------------
    Digital Tuition Payment and QR Exam Permit System
-   Basic welcome-page styling for Task 1
+   Shared styling for Task 1 and Task 2
    ------------------------------------------------------------------ */
 
 :root {
@@ -61,8 +61,38 @@ code {
     color: var(--brand-primary);
 }
 
+/* ------------------------------------------------------------------
+   Authentication pages
+   ------------------------------------------------------------------ */
+.auth-card {
+    background: #ffffff;
+    border: 1px solid rgba(20, 83, 45, 0.12);
+    border-radius: 1rem;
+    overflow: hidden;
+}
+
+.auth-card-header {
+    padding: 1.75rem 2rem;
+    background: linear-gradient(135deg, rgba(20, 83, 45, 0.08), rgba(13, 110, 253, 0.06));
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.auth-card-body {
+    padding: 2rem;
+}
+
+.form-control:focus {
+    border-color: var(--brand-primary);
+    box-shadow: 0 0 0 0.2rem rgba(20, 83, 45, 0.15);
+}
+
 @media (max-width: 575.98px) {
     .display-6 {
         font-size: 2rem;
+    }
+
+    .auth-card-header,
+    .auth-card-body {
+        padding: 1.5rem;
     }
 }
