@@ -1355,9 +1355,15 @@ function assessmentStatusBadgeClass(string $status): string
 }
 
 /**
- * Pick the most specific active fee schedule for a student.
+ * Pick the most specific applicable fee schedule for a student.
  *
- * Priority: exact year+section, then year+all sections, then all years+section, then all/all.
+ * Priority (most specific first):
+ * 1. Exact program + exact year level + exact section
+ * 2. Exact program + exact year level + NULL section (all sections)
+ * 3. Exact program + NULL year level + NULL section (program-wide)
+ *
+ * Among same-specificity matches, prefer an active schedule. The caller decides
+ * whether an inactive match is usable.
  *
  * @param array<int, array<string, mixed>> $feeList
  */
@@ -1373,7 +1379,7 @@ function selectMatchingFeeSchedule(array $feeList, int $programId, int $yearLeve
             continue;
         }
 
-        $feeYear = $fee['year_level'] !== null ? (int) $fee['year_level'] : null;
+        $feeYear = $fee['year_level'] !== null && $fee['year_level'] !== '' ? (int) $fee['year_level'] : null;
         $feeSection = $fee['section'] !== null ? trim((string) $fee['section']) : '';
         $feeSectionNorm = strtolower($feeSection);
 
@@ -1384,6 +1390,8 @@ function selectMatchingFeeSchedule(array $feeList, int $programId, int $yearLeve
             continue;
         }
 
+        // Specificity: year match (+2), section match (+1).
+        // This yields: exact year+section=3, year+all sections=2, all years+all sections=0.
         $score = 0;
         if ($feeYear !== null) {
             $score += 2;
@@ -1396,9 +1404,9 @@ function selectMatchingFeeSchedule(array $feeList, int $programId, int $yearLeve
         $isBetter = false;
         if ($best === null) {
             $isBetter = true;
-        } elseif ($isActive && !$bestActive) {
+        } elseif ($score > $bestScore) {
             $isBetter = true;
-        } elseif ($isActive === $bestActive && $score > $bestScore) {
+        } elseif ($score === $bestScore && $isActive && !$bestActive) {
             $isBetter = true;
         }
 
@@ -1410,4 +1418,25 @@ function selectMatchingFeeSchedule(array $feeList, int $programId, int $yearLeve
     }
 
     return $best;
+}
+
+function feeScheduleScopeLabel(array $fee): string
+{
+    $yearLevel = $fee['year_level'] ?? null;
+    $section = isset($fee['section']) ? trim((string) $fee['section']) : '';
+
+    $hasYear = $yearLevel !== null && $yearLevel !== '';
+    $hasSection = $section !== '';
+
+    if ($hasYear && $hasSection) {
+        return 'Section-specific (Year ' . (int) $yearLevel . ' / ' . $section . ')';
+    }
+    if ($hasYear) {
+        return 'Year-level-wide (Year ' . (int) $yearLevel . ', all sections)';
+    }
+    if ($hasSection) {
+        return 'Section-specific (All year levels / ' . $section . ')';
+    }
+
+    return 'Program-wide (all year levels/sections)';
 }

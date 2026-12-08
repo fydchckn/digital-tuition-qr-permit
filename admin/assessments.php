@@ -103,6 +103,7 @@ function buildAssessmentPreview(PDO $pdo, int $periodId, int $programId, int $ye
     foreach ($students as $student) {
         $summary['total']++;
         $fee = selectMatchingFeeSchedule($feeList, (int) $student['program_id'], (int) $student['year_level'], (string) ($student['section'] ?? ''));
+        $feeScope = $fee !== null ? feeScheduleScopeLabel($fee) : null;
         $status = 'ready';
         $reason = 'Ready to generate.';
 
@@ -114,10 +115,10 @@ function buildAssessmentPreview(PDO $pdo, int $periodId, int $programId, int $ye
             $reason = 'Assessment already exists for this examination period (' . (string) $student['assessment_status'] . ').';
         } elseif ($fee === null) {
             $status = 'no_fee_schedule';
-            $reason = 'No fee schedule matches this student\'s program/year/section for the selected period.';
+            $reason = 'No applicable active fee schedule matches this student\'s program/year/section for the selected period.';
         } elseif ((int) $fee['is_active'] !== 1) {
             $status = 'inactive_fee';
-            $reason = 'The matching fee schedule is inactive.';
+            $reason = 'The most specific matching fee schedule is inactive (' . $feeScope . '). No less-specific schedule will be substituted.';
         }
 
         if (isset($summary[$status])) {
@@ -137,6 +138,7 @@ function buildAssessmentPreview(PDO $pdo, int $periodId, int $programId, int $ye
             'section' => (string) ($student['section'] ?? ''),
             'fee_schedule_id' => $fee !== null ? (int) $fee['id'] : null,
             'fee_name' => $fee !== null ? (string) $fee['name'] : null,
+            'fee_scope' => $feeScope,
             'amount' => $fee !== null ? (string) $fee['amount'] : null,
             'status' => $status,
             'reason' => $reason,
@@ -349,7 +351,7 @@ $assessmentSql = 'SELECT a.id, a.amount_due, a.status, a.created_at,
                          u.full_name, u.username, sp.student_number, sp.year_level, sp.section,
                          p.code AS program_code, p.name AS program_name,
                          ep.name AS period_name, ep.school_year, ep.semester,
-                         fs.name AS fee_name
+                         fs.name AS fee_name, fs.year_level AS fee_year_level, fs.section AS fee_section
                   FROM assessments a
                   INNER JOIN student_profiles sp ON sp.id = a.student_id
                   INNER JOIN users u ON u.id = sp.user_id
@@ -446,12 +448,14 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Preview and generate student exam
                 <h3 class="h6">Rejected / Not Generated</h3>
                 <div class="table-responsive">
                     <table class="table table-sm align-middle mb-0">
-                        <thead><tr><th>Student</th><th>Program</th><th>Reason</th></tr></thead>
+                        <thead><tr><th>Student</th><th>Program</th><th>Year/Section</th><th>Fee Scope</th><th>Reason</th></tr></thead>
                         <tbody>
                         <?php foreach ($generationResult['rejected'] as $row): ?>
                             <tr>
                                 <td><?= e((string) $row['student_number']) ?> — <?= e((string) $row['full_name']) ?></td>
                                 <td><?= e((string) $row['program_code']) ?></td>
+                                <td>Y<?= e((string) $row['year_level']) ?><?= $row['section'] !== '' ? ' / ' . e((string) $row['section']) : '' ?></td>
+                                <td class="small"><?= e((string) ($row['fee_scope'] ?? 'No matching schedule')) ?></td>
                                 <td class="small text-danger"><?= e((string) $row['reason']) ?></td>
                             </tr>
                         <?php endforeach; ?>
@@ -479,10 +483,10 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Preview and generate student exam
             </div>
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0">
-                    <thead><tr><th>Student</th><th>Program</th><th>Year/Section</th><th>Fee</th><th>Amount</th><th>Result</th></tr></thead>
+                    <thead><tr><th>Student</th><th>Program</th><th>Year/Section</th><th>Fee Schedule</th><th>Scope</th><th>Amount</th><th>Result</th></tr></thead>
                     <tbody>
                     <?php if ($previewRows === []): ?>
-                        <?php adminEmptyRow(6, 'No students matched the selected filters.'); ?>
+                        <?php adminEmptyRow(7, 'No students matched the selected filters.'); ?>
                     <?php else: ?>
                         <?php foreach ($previewRows as $row): ?>
                             <tr>
@@ -493,6 +497,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Preview and generate student exam
                                 <td><?= e($row['program_code']) ?></td>
                                 <td>Y<?= e((string) $row['year_level']) ?><?= $row['section'] !== '' ? ' / ' . e($row['section']) : '' ?></td>
                                 <td class="small"><?= e((string) ($row['fee_name'] ?? '—')) ?></td>
+                                <td class="small"><?= e((string) ($row['fee_scope'] ?? 'No matching schedule')) ?></td>
                                 <td><?= $row['amount'] !== null ? 'PHP ' . e(formatMoney((string) $row['amount'])) : '—' ?></td>
                                 <td>
                                     <?php if ($row['status'] === 'ready'): ?>
@@ -583,7 +588,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Preview and generate student exam
                     <th>Program</th>
                     <th>Year/Section</th>
                     <th>Period</th>
-                    <th>Fee</th>
+                    <th>Fee / Scope</th>
                     <th>Amount Due</th>
                     <th>Status</th>
                     <th>Created</th>
@@ -603,7 +608,10 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Preview and generate student exam
                             <td><?= e((string) $assessment['program_code']) ?></td>
                             <td>Y<?= e((string) $assessment['year_level']) ?><?= $assessment['section'] ? ' / ' . e((string) $assessment['section']) : '' ?></td>
                             <td class="small"><?= e((string) $assessment['period_name']) ?><div class="text-muted"><?= e((string) $assessment['school_year']) ?> / <?= e(semesterLabel((string) $assessment['semester'])) ?></div></td>
-                            <td class="small"><?= e((string) $assessment['fee_name']) ?></td>
+                            <td class="small">
+                                <div><?= e((string) $assessment['fee_name']) ?></div>
+                                <div class="text-muted"><?= e(feeScheduleScopeLabel(['year_level' => $assessment['fee_year_level'], 'section' => $assessment['fee_section']])) ?></div>
+                            </td>
                             <td>PHP <?= e(formatMoney((string) $assessment['amount_due'])) ?></td>
                             <td><span class="badge <?= e(assessmentStatusBadgeClass((string) $assessment['status'])) ?>"><?= e(ucfirst((string) $assessment['status'])) ?></span></td>
                             <td class="small text-muted"><?= e(adminDateTime((string) $assessment['created_at'])) ?></td>
