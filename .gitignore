@@ -1,0 +1,53 @@
+# ------------------------------------------------------------------
+# Local configuration and secrets
+# ------------------------------------------------------------------
+# This file contains the real MySQL username/password for your machine.
+# Commit config/database.example.php instead.
+/config/database.php
+
+# Environment files (useful if the project adds them later)
+.env
+.env.*
+!.env.example
+
+# ------------------------------------------------------------------
+# Database dumps / backups (keep database/schema.sql tracked)
+# ------------------------------------------------------------------
+/database/backup/
+/database/*.dump
+/database/*.sql.gz
+/database/*.bak
+
+# ------------------------------------------------------------------
+# Operating system files
+# ------------------------------------------------------------------
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# ------------------------------------------------------------------
+# Editor and IDE files
+# ------------------------------------------------------------------
+.vscode/
+.idea/
+*.code-workspace
+*.sublime-project
+*.sublime-workspace
+
+# ------------------------------------------------------------------
+# PHP / server temporary files
+# ------------------------------------------------------------------
+*.log
+*.tmp
+/tmp/
+/cache/
+
+# Composer files (the project does not use Composer yet)
+/vendor/
+composer.lock
+
+# ------------------------------------------------------------------
+# Future uploads (keep the folder, ignore uploaded files)
+# ------------------------------------------------------------------
+/uploads/*
+!/uploads/.gitkeep
