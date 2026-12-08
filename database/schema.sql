@@ -241,11 +241,14 @@ CREATE TABLE payments (
     id                  BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     assessment_id       BIGINT UNSIGNED NOT NULL,
     received_by_user_id INT UNSIGNED NULL,
+    payment_source      ENUM('cashier', 'gateway', 'credit') NOT NULL DEFAULT 'cashier',
     amount              DECIMAL(12,2) NOT NULL,
-    payment_method      ENUM('cash', 'gcash', 'bank_transfer', 'other') NOT NULL DEFAULT 'cash',
+    currency_code       CHAR(3) NOT NULL DEFAULT 'PHP',
+    payment_method      ENUM('cash', 'gcash', 'maya', 'card', 'bank_transfer', 'credit', 'other') NOT NULL DEFAULT 'cash',
+    provider            VARCHAR(30) NULL DEFAULT NULL,
     provider_reference  VARCHAR(100) NULL,
-    status              ENUM('confirmed', 'voided') NOT NULL DEFAULT 'confirmed',
-    paid_at             TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    status              ENUM('pending', 'confirmed', 'failed', 'voided') NOT NULL DEFAULT 'confirmed',
+    paid_at             TIMESTAMP NULL DEFAULT NULL,
     remarks             VARCHAR(255) NULL,
     created_at          TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at          TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -255,6 +258,7 @@ CREATE TABLE payments (
     KEY idx_payments_assessment_status (assessment_id, status),
     KEY idx_payments_paid_at (paid_at),
     KEY idx_payments_received_by (received_by_user_id),
+    KEY idx_payments_source_status (payment_source, status),
 
     CONSTRAINT fk_payments_assessment
         FOREIGN KEY (assessment_id) REFERENCES assessments (id)
@@ -316,6 +320,137 @@ CREATE TABLE receipts (
         FOREIGN KEY (issued_by_user_id) REFERENCES users (id)
         ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- 10A. PAYMENT GATEWAY EVENTS
+-- Records verified gateway/webhook events for idempotent processing.
+-- Duplicate provider events must not be processed twice.
+-- ---------------------------------------------------------------------
+CREATE TABLE payment_gateway_events (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    provider VARCHAR(30) NOT NULL,
+    provider_event_id VARCHAR(100) NOT NULL,
+    provider_reference VARCHAR(100) NULL,
+    payment_id BIGINT UNSIGNED NULL,
+    event_type VARCHAR(50) NOT NULL,
+    payload_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    signature_valid TINYINT(1) NOT NULL DEFAULT 0,
+    processing_status ENUM('received', 'processed', 'ignored', 'failed') NOT NULL DEFAULT 'received',
+    received_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    processed_at TIMESTAMP NULL DEFAULT NULL,
+    notes VARCHAR(255) NULL,
+
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_gateway_events_provider_event (provider, provider_event_id),
+    KEY idx_gateway_events_reference (provider, provider_reference),
+    KEY idx_gateway_events_payment (payment_id),
+    KEY idx_gateway_events_status_received (processing_status, received_at),
+
+    CONSTRAINT fk_gateway_events_payment
+        FOREIGN KEY (payment_id) REFERENCES payments (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- 10B. CREDIT REFUND REQUESTS
+-- Workflow state for refund requests. Pending requests do not reduce
+-- available credit; only a confirmed/issued payout creates a ledger debit.
+-- ---------------------------------------------------------------------
+CREATE TABLE credit_refund_requests (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    student_profile_id INT UNSIGNED NOT NULL,
+    source_payment_id BIGINT UNSIGNED NOT NULL,
+    source_assessment_id BIGINT UNSIGNED NOT NULL,
+    amount DECIMAL(12,2) NOT NULL,
+    currency_code CHAR(3) NOT NULL DEFAULT 'PHP',
+    status ENUM('pending', 'issued', 'failed', 'cancelled') NOT NULL DEFAULT 'pending',
+    idempotency_key VARCHAR(100) NOT NULL,
+    provider_refund_reference VARCHAR(100) NULL,
+    reason VARCHAR(255) NULL,
+    requested_by_user_id INT UNSIGNED NULL,
+    processed_by_user_id INT UNSIGNED NULL,
+    requested_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    processed_at TIMESTAMP NULL DEFAULT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_refund_request_idempotency (student_profile_id, idempotency_key),
+    UNIQUE KEY uq_refund_request_provider_reference (provider_refund_reference),
+    KEY idx_refund_request_student_status (student_profile_id, status, requested_at),
+    KEY idx_refund_request_source_payment (source_payment_id),
+
+    CONSTRAINT fk_refund_req_student
+        FOREIGN KEY (student_profile_id) REFERENCES student_profiles (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_refund_req_source_payment
+        FOREIGN KEY (source_payment_id) REFERENCES payments (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_refund_req_source_assessment
+        FOREIGN KEY (source_assessment_id) REFERENCES assessments (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_refund_req_requested_by
+        FOREIGN KEY (requested_by_user_id) REFERENCES users (id)
+        ON UPDATE CASCADE ON DELETE SET NULL,
+    CONSTRAINT fk_refund_req_processed_by
+        FOREIGN KEY (processed_by_user_id) REFERENCES users (id)
+        ON UPDATE CASCADE ON DELETE SET NULL,
+    CONSTRAINT chk_refund_req_amount_positive
+        CHECK (amount > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- 10C. STUDENT CREDIT LEDGER
+-- Append-only ledger for traceable overpayment credit, application,
+-- confirmed refund debits, and void reversals.
+-- ---------------------------------------------------------------------
+CREATE TABLE student_credit_ledger (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    student_profile_id INT UNSIGNED NOT NULL,
+    source_payment_id BIGINT UNSIGNED NOT NULL,
+    source_assessment_id BIGINT UNSIGNED NOT NULL,
+    target_assessment_id BIGINT UNSIGNED NULL,
+    resulting_payment_id BIGINT UNSIGNED NULL,
+    refund_request_id BIGINT UNSIGNED NULL,
+    refund_reference VARCHAR(100) NULL,
+    refund_idempotency_key VARCHAR(100) NULL,
+    entry_type ENUM('overpayment_credit', 'credit_applied', 'refund_issued', 'void_reversal') NOT NULL,
+    direction ENUM('credit', 'debit') NOT NULL,
+    amount DECIMAL(12,2) NOT NULL,
+    reference_note VARCHAR(255) NULL,
+    created_by_user_id INT UNSIGNED NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    KEY idx_credit_student_created (student_profile_id, created_at),
+    KEY idx_credit_source_payment (source_payment_id, entry_type, created_at),
+    KEY idx_credit_source_remaining (student_profile_id, source_payment_id, entry_type),
+    KEY idx_credit_resulting_payment (resulting_payment_id),
+    KEY idx_credit_target_assessment (target_assessment_id),
+    KEY idx_credit_refund_request (refund_request_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE student_credit_ledger
+    ADD CONSTRAINT fk_credit_student FOREIGN KEY (student_profile_id) REFERENCES student_profiles (id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    ADD CONSTRAINT fk_credit_source_payment FOREIGN KEY (source_payment_id) REFERENCES payments (id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    ADD CONSTRAINT fk_credit_source_assessment FOREIGN KEY (source_assessment_id) REFERENCES assessments (id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    ADD CONSTRAINT fk_credit_target_assessment FOREIGN KEY (target_assessment_id) REFERENCES assessments (id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    ADD CONSTRAINT fk_credit_resulting_payment FOREIGN KEY (resulting_payment_id) REFERENCES payments (id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    ADD CONSTRAINT fk_credit_refund_request FOREIGN KEY (refund_request_id) REFERENCES credit_refund_requests (id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    ADD CONSTRAINT fk_credit_created_by FOREIGN KEY (created_by_user_id) REFERENCES users (id) ON UPDATE CASCADE ON DELETE SET NULL;
+
+ALTER TABLE student_credit_ledger
+    ADD COLUMN overpayment_guard BIGINT UNSIGNED GENERATED ALWAYS AS (CASE WHEN entry_type = 'overpayment_credit' THEN source_payment_id ELSE NULL END) VIRTUAL,
+    ADD COLUMN void_reversal_guard BIGINT UNSIGNED GENERATED ALWAYS AS (CASE WHEN entry_type = 'void_reversal' THEN source_payment_id ELSE NULL END) VIRTUAL,
+    ADD COLUMN credit_applied_guard BIGINT UNSIGNED GENERATED ALWAYS AS (CASE WHEN entry_type = 'credit_applied' THEN resulting_payment_id ELSE NULL END) VIRTUAL,
+    ADD COLUMN refund_guard BIGINT UNSIGNED GENERATED ALWAYS AS (CASE WHEN entry_type = 'refund_issued' THEN refund_request_id ELSE NULL END) VIRTUAL;
+
+ALTER TABLE student_credit_ledger
+    ADD UNIQUE KEY uq_credit_overpayment_source (overpayment_guard),
+    ADD UNIQUE KEY uq_credit_void_reversal_source (void_reversal_guard),
+    ADD UNIQUE KEY uq_credit_allocation_result_source (credit_applied_guard, source_payment_id),
+    ADD UNIQUE KEY uq_credit_refund_request (refund_guard);
+
 
 -- ---------------------------------------------------------------------
 -- 11. PERMITS
@@ -479,9 +614,10 @@ INSERT INTO settings (setting_key, setting_value, description) VALUES
 
 -- =====================================================================
 -- PROTECTIVE TRIGGERS
--- Financial records, permit records, scan logs, and audit logs must not
--- be casually deleted. Void, cancel, revoke, or expire records instead.
--- Triggers are used in addition to ON DELETE RESTRICT foreign keys.
+-- Financial records, permit records, scan logs, credit ledger rows, and
+-- audit logs must not be casually deleted or altered. Void, cancel,
+-- revoke, or expire records instead. Triggers are used in addition to
+-- ON DELETE RESTRICT foreign keys.
 -- =====================================================================
 DELIMITER $$
 
@@ -563,6 +699,76 @@ FOR EACH ROW
 BEGIN
     SIGNAL SQLSTATE '45000'
         SET MESSAGE_TEXT = 'Scan logs are append-only and cannot be deleted.';
+END$$
+
+-- Row-shape enforcement (DB-level). Uses trigger for MariaDB compatibility with generated/FK columns.
+CREATE TRIGGER trg_credit_ledger_validate_insert
+BEFORE INSERT ON student_credit_ledger
+FOR EACH ROW
+BEGIN
+    IF NEW.amount <= 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Credit ledger amount must be greater than zero.';
+    END IF;
+
+    IF NEW.entry_type = 'overpayment_credit' THEN
+        IF NEW.direction <> 'credit'
+            OR NEW.source_payment_id IS NULL OR NEW.source_assessment_id IS NULL
+            OR NEW.target_assessment_id IS NOT NULL OR NEW.resulting_payment_id IS NOT NULL
+            OR NEW.refund_request_id IS NOT NULL OR NEW.refund_reference IS NOT NULL OR NEW.refund_idempotency_key IS NOT NULL THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid overpayment_credit ledger row shape.';
+        END IF;
+    ELSEIF NEW.entry_type = 'credit_applied' THEN
+        IF NEW.direction <> 'debit'
+            OR NEW.source_payment_id IS NULL OR NEW.source_assessment_id IS NULL
+            OR NEW.target_assessment_id IS NULL OR NEW.resulting_payment_id IS NULL
+            OR NEW.refund_request_id IS NOT NULL OR NEW.refund_reference IS NOT NULL OR NEW.refund_idempotency_key IS NOT NULL THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid credit_applied ledger row shape.';
+        END IF;
+    ELSEIF NEW.entry_type = 'refund_issued' THEN
+        IF NEW.direction <> 'debit' THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid refund_issued ledger row shape.';
+        END IF;
+        IF NEW.source_payment_id IS NULL OR NEW.source_assessment_id IS NULL THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid refund_issued ledger row shape.';
+        END IF;
+        IF NEW.target_assessment_id IS NOT NULL OR NEW.resulting_payment_id IS NOT NULL THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid refund_issued ledger row shape.';
+        END IF;
+        IF NEW.refund_request_id IS NULL THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid refund_issued ledger row shape.';
+        END IF;
+        IF NEW.refund_reference IS NULL OR CHAR_LENGTH(TRIM(NEW.refund_reference)) = 0 THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid refund_issued ledger row shape.';
+        END IF;
+        IF NEW.refund_idempotency_key IS NULL OR CHAR_LENGTH(TRIM(NEW.refund_idempotency_key)) = 0 THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid refund_issued ledger row shape.';
+        END IF;
+    ELSEIF NEW.entry_type = 'void_reversal' THEN
+        IF NEW.direction <> 'debit'
+            OR NEW.source_payment_id IS NULL OR NEW.source_assessment_id IS NULL
+            OR NEW.target_assessment_id IS NOT NULL OR NEW.resulting_payment_id IS NOT NULL
+            OR NEW.refund_request_id IS NOT NULL OR NEW.refund_reference IS NOT NULL OR NEW.refund_idempotency_key IS NOT NULL THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid void_reversal ledger row shape.';
+        END IF;
+    ELSE
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid credit ledger entry_type.';
+    END IF;
+END$$
+
+CREATE TRIGGER trg_credit_ledger_block_update
+BEFORE UPDATE ON student_credit_ledger
+FOR EACH ROW
+BEGIN
+    SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Student credit ledger rows are append-only and cannot be updated.';
+END$$
+
+CREATE TRIGGER trg_credit_ledger_block_delete
+BEFORE DELETE ON student_credit_ledger
+FOR EACH ROW
+BEGIN
+    SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Student credit ledger rows are append-only and cannot be deleted.';
 END$$
 
 CREATE TRIGGER trg_audit_logs_block_update
