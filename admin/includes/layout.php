@@ -53,11 +53,27 @@ function adminNavItems(): array
             'group'       => 'Records',
         ],
         [
+            'key'         => 'setup',
+            'label'       => 'Exam Period Setup',
+            'path'        => 'examination-period-setup.php',
+            'description' => 'Create period + fee schedules together',
+            'icon'        => 'bi-magic',
+            'group'       => 'Examinations',
+        ],
+        [
             'key'         => 'periods',
             'label'       => 'Examination Periods',
             'path'        => 'examination-periods.php',
             'description' => 'Manage examination schedules',
             'icon'        => 'bi-calendar3',
+            'group'       => 'Examinations',
+        ],
+        [
+            'key'         => 'exam_sessions',
+            'label'       => 'Exam Sessions',
+            'path'        => 'exam-sessions.php',
+            'description' => 'Manage per-period subject/session scan slots',
+            'icon'        => 'bi-journal-check',
             'group'       => 'Examinations',
         ],
         [

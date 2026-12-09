@@ -129,7 +129,29 @@ CREATE TABLE staff_profiles (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
--- 5. EXAMINATION PERIODS
+-- 5. SEMESTER CALENDARS
+-- Admin-configured school-year semester date ranges (no hardcoded dates).
+-- Examination periods for the same school year/semester should fall within
+-- the configured semester window when a calendar exists.
+-- ---------------------------------------------------------------------
+CREATE TABLE semester_calendars (
+    id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    school_year VARCHAR(20) NOT NULL,
+    semester    ENUM('first','second','summer') NOT NULL,
+    start_date  DATE NOT NULL,
+    end_date    DATE NOT NULL,
+    created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_semester_calendars_sy_sem (school_year, semester),
+
+    CONSTRAINT chk_semester_calendars_dates
+        CHECK (end_date >= start_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- 6. EXAMINATION PERIODS
 -- Example: "Preliminary Examination", "2026-2027", "first".
 -- ---------------------------------------------------------------------
 CREATE TABLE examination_periods (
@@ -160,7 +182,7 @@ CREATE TABLE examination_periods (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
--- 6. FEE SCHEDULES
+-- 7. FEE SCHEDULES
 -- The examination fee for one program in one examination period.
 -- Optional year_level/section scope allows program-specific differences.
 -- NULL year_level/section means "all" for that dimension.
@@ -198,7 +220,7 @@ CREATE TABLE fee_schedules (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
--- 7. ASSESSMENTS
+-- 8. ASSESSMENTS
 -- What a student must pay for one examination period.
 -- A student can have only ONE assessment per examination period.
 -- ---------------------------------------------------------------------
@@ -232,7 +254,7 @@ CREATE TABLE assessments (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
--- 8. PAYMENTS
+-- 9. PAYMENTS
 -- Each row is one payment. Partial payments are allowed by inserting
 -- multiple payment rows for the same assessment. A payment does NOT
 -- automatically create a permit.
@@ -271,7 +293,7 @@ CREATE TABLE payments (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
--- 9. PAYMENT EVENTS
+-- 10. PAYMENT EVENTS
 -- Append-only history of what happened to a payment (created, voided,
 -- confirmed, or a note). This keeps a financial audit trail.
 -- ---------------------------------------------------------------------
@@ -296,7 +318,7 @@ CREATE TABLE payment_events (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
--- 10. RECEIPTS
+-- 11. RECEIPTS
 -- One receipt per payment. Receipt numbers must be unique.
 -- ---------------------------------------------------------------------
 CREATE TABLE receipts (
@@ -462,7 +484,7 @@ CREATE TABLE student_credit_ledger (
 
 
 -- ---------------------------------------------------------------------
--- 11. PERMITS
+-- 12. PERMITS
 -- One exam permit per assessment. A permit is issued only after the
 -- assessment is fully paid (enforced by the future payment service and
 -- the default setting permit_requires_full_payment = 1).
@@ -494,7 +516,7 @@ CREATE TABLE permits (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
--- 12. QR TOKENS
+-- 13. QR TOKENS
 -- Only the SHA-256 hash is stored. The raw QR token is never saved in
 -- the database. A permit may have multiple tokens over time, but each
 -- hash is unique.
@@ -520,12 +542,74 @@ CREATE TABLE qr_tokens (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
--- 13. SCAN LOGS
+-- 13A. EXAM SESSIONS
+-- Individual subject/exam sessions under an examination period.
+-- A QR permit may be scanned once per session (enforced by exam_session_scans).
+-- ---------------------------------------------------------------------
+CREATE TABLE exam_sessions (
+    id                    BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    examination_period_id INT UNSIGNED NOT NULL,
+    session_name          VARCHAR(150) NOT NULL,
+    exam_date             DATE NULL,
+    start_time            TIME NULL,
+    end_time              TIME NULL,
+    is_active             TINYINT(1) NOT NULL DEFAULT 1,
+    created_at            TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at            TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    KEY idx_exam_sessions_period_active (examination_period_id, is_active),
+    KEY idx_exam_sessions_period_date (examination_period_id, exam_date),
+
+    CONSTRAINT fk_exam_sessions_period
+        FOREIGN KEY (examination_period_id) REFERENCES examination_periods (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT chk_exam_sessions_time
+        CHECK (start_time IS NULL OR end_time IS NULL OR end_time >= start_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- 13B. EXAM SESSION SCANS
+-- Successful per-session scan records. UNIQUE(exam_session_id, permit_id)
+-- prevents duplicate successful scans for the same permit/session.
+-- ---------------------------------------------------------------------
+CREATE TABLE exam_session_scans (
+    id                 BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    exam_session_id    BIGINT UNSIGNED NOT NULL,
+    permit_id          BIGINT UNSIGNED NOT NULL,
+    qr_token_id        BIGINT UNSIGNED NULL,
+    scanned_by_user_id INT UNSIGNED NULL,
+    scanned_at         TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_exam_session_scans_session_permit (exam_session_id, permit_id),
+    KEY idx_exam_session_scans_permit (permit_id),
+    KEY idx_exam_session_scans_token (qr_token_id),
+    KEY idx_exam_session_scans_scanned_by (scanned_by_user_id),
+
+    CONSTRAINT fk_exam_session_scans_session
+        FOREIGN KEY (exam_session_id) REFERENCES exam_sessions (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_exam_session_scans_permit
+        FOREIGN KEY (permit_id) REFERENCES permits (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_exam_session_scans_token
+        FOREIGN KEY (qr_token_id) REFERENCES qr_tokens (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_exam_session_scans_user
+        FOREIGN KEY (scanned_by_user_id) REFERENCES users (id)
+        ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- 14. SCAN LOGS
 -- Append-only record of every QR scan attempt, including failed ones.
+-- exam_session_id is nullable for backward compatibility with pre-Phase-2 logs.
 -- ---------------------------------------------------------------------
 CREATE TABLE scan_logs (
     id                    BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     qr_token_id           BIGINT UNSIGNED NULL,
+    exam_session_id       BIGINT UNSIGNED NULL,
     token_hash_attempted  CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
     scanned_by_user_id    INT UNSIGNED NULL,
     result                ENUM('valid', 'invalid', 'expired', 'revoked', 'already_used') NOT NULL,
@@ -536,12 +620,16 @@ CREATE TABLE scan_logs (
 
     PRIMARY KEY (id),
     KEY idx_scan_logs_token (qr_token_id),
+    KEY idx_scan_logs_session (exam_session_id),
     KEY idx_scan_logs_hash (token_hash_attempted),
     KEY idx_scan_logs_scanned_by (scanned_by_user_id),
     KEY idx_scan_logs_result_time (result, scanned_at),
 
     CONSTRAINT fk_scan_logs_token
         FOREIGN KEY (qr_token_id) REFERENCES qr_tokens (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_scan_logs_session
+        FOREIGN KEY (exam_session_id) REFERENCES exam_sessions (id)
         ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT fk_scan_logs_scanned_by
         FOREIGN KEY (scanned_by_user_id) REFERENCES users (id)

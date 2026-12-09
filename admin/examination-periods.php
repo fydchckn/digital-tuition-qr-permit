@@ -122,7 +122,11 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage examination periods. Perio
             <h2 class="h5 mb-0">Examination Periods</h2>
             <p class="small text-muted mb-0">Create periods, control status, and review exam/payment/permit dates.</p>
         </div>
-        <a class="btn btn-success btn-sm" href="<?= e(adminUrl('examination-period-form.php')) ?>">Create Period</a>
+        <div class="d-flex gap-2">
+            <a class="btn btn-success btn-sm" href="<?= e(adminUrl('examination-period-setup.php')) ?>">Guided Setup (Period + Fees)</a>
+            <a class="btn btn-outline-dark btn-sm" href="<?= e(adminUrl('exam-sessions.php')) ?>">Exam Sessions</a>
+            <a class="btn btn-outline-success btn-sm" href="<?= e(adminUrl('examination-period-form.php')) ?>">Create Period Only</a>
+        </div>
     </div>
     <div class="card-body border-bottom">
         <form class="row g-2 align-items-end" method="get" action="<?= e(adminUrl('examination-periods.php')) ?>">
@@ -161,8 +165,8 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage examination periods. Perio
                     <th scope="col">Period</th>
                     <th scope="col">School Year / Term</th>
                     <th scope="col">Exam Dates</th>
-                    <th scope="col">Payment Due/Cutoff</th>
-                    <th scope="col">Permit Validity</th>
+                    <th scope="col">Payment Due / Cutoff (ref.)</th>
+                    <th scope="col">QR Scan Window</th>
                     <th scope="col">Assessments</th>
                     <th scope="col">Status</th>
                     <th scope="col" class="text-end">Actions</th>
@@ -188,7 +192,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage examination periods. Perio
                             <td class="small"><?= e(adminDate((string) $period['exam_start_date'])) ?> to <?= e(adminDate((string) $period['exam_end_date'])) ?></td>
                             <td class="small">
                                 <div>Due: <?= e(adminDate($period['assessment_due_date'] !== null ? (string) $period['assessment_due_date'] : null)) ?></div>
-                                <div>Cutoff: <?= e(adminDate($period['payment_cutoff_date'] !== null ? (string) $period['payment_cutoff_date'] : null)) ?></div>
+                                <div>Cutoff: <?= e(adminDate($period['payment_cutoff_date'] !== null ? (string) $period['payment_cutoff_date'] : null)) ?> <span class="text-muted">(not enforced)</span></div>
                             </td>
                             <td class="small">
                                 <?php if ($period['permit_validity_start_date'] !== null && $period['permit_validity_end_date'] !== null): ?>
@@ -202,6 +206,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage examination periods. Perio
                             <td class="text-end">
                                 <div class="d-inline-flex flex-wrap gap-2 justify-content-end">
                                     <a class="btn btn-sm btn-outline-primary" href="<?= e(adminUrl('examination-period-form.php?id=' . urlencode((string) $period['id']))) ?>">Edit</a>
+                                    <a class="btn btn-sm btn-outline-dark" href="<?= e(adminUrl('exam-sessions.php?period_id=' . urlencode((string) $period['id']))) ?>">Sessions</a>
                                     <form method="post" action="<?= e(adminUrl('examination-periods.php')) ?>" class="m-0">
                                         <?= adminCsrfField() ?>
                                         <input type="hidden" name="action" value="set_status">

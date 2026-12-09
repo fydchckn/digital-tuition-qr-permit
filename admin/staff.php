@@ -167,8 +167,8 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Maintain teacher, cashier, and ad
                                 <?php endif; ?>
                             </td>
                             <td>
-                                <?= e((string) ($person['position'] ?? '—')) ?>
-                                <div class="small text-muted"><?= e((string) ($person['department'] ?? '—')) ?></div>
+                                <?= e((string) ($person['position'] ?? '-')) ?>
+                                <div class="small text-muted"><?= e((string) ($person['department'] ?? '-')) ?></div>
                             </td>
                             <td><span class="badge <?= e(roleBadgeClass((string) $person['role'])) ?>"><?= e(roleLabel((string) $person['role'])) ?></span></td>
                             <td><span class="badge <?= e(statusBadgeClass((string) $person['status'])) ?>"><?= e(ucfirst((string) $person['status'])) ?></span></td>

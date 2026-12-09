@@ -50,6 +50,19 @@ class PaymentService
                 return self::fail('Cannot record payment for a cancelled assessment.');
             }
 
+            // Defense-in-depth: cashier/service must not record overpayments.
+            $amountDue = self::normalizeMoney($assessment['amount_due'] ?? '0.00', true) ?? '0.00';
+            $confirmedPaid = self::confirmedTotalForAssessment($pdo, $assessmentId, true);
+            $remainingBalance = bccomp($amountDue, $confirmedPaid, 2) > 0 ? bcsub($amountDue, $confirmedPaid, 2) : '0.00';
+            if (bccomp($remainingBalance, '0.00', 2) <= 0) {
+                $pdo->rollBack();
+                return self::fail('This assessment has no remaining balance.');
+            }
+            if (bccomp($amount, $remainingBalance, 2) > 0) {
+                $pdo->rollBack();
+                return self::fail('Payment amount cannot exceed the remaining balance.');
+            }
+
             $stmt = $pdo->prepare(
                 'INSERT INTO payments
                     (assessment_id, received_by_user_id, payment_source, amount, currency_code, payment_method, provider, provider_reference, status, paid_at, remarks)
@@ -159,6 +172,19 @@ class PaymentService
                 return self::fail('Cannot create a pending payment for a cancelled assessment.');
             }
 
+            // Defense-in-depth: prevent creating pending payments that exceed the current remaining balance.
+            $amountDue = self::normalizeMoney($assessment['amount_due'] ?? '0.00', true) ?? '0.00';
+            $confirmedPaid = self::confirmedTotalForAssessment($pdo, $assessmentId, true);
+            $remainingBalance = bccomp($amountDue, $confirmedPaid, 2) > 0 ? bcsub($amountDue, $confirmedPaid, 2) : '0.00';
+            if (bccomp($remainingBalance, '0.00', 2) <= 0) {
+                $pdo->rollBack();
+                return self::fail('This assessment has no remaining balance.');
+            }
+            if (bccomp($amount, $remainingBalance, 2) > 0) {
+                $pdo->rollBack();
+                return self::fail('Payment amount cannot exceed the remaining balance.');
+            }
+
             $stmt = $pdo->prepare(
                 'INSERT INTO payments
                     (assessment_id, received_by_user_id, payment_source, amount, currency_code, payment_method, provider, provider_reference, status, paid_at, remarks)
@@ -254,6 +280,25 @@ class PaymentService
             if ((string) $assessment['status'] === 'cancelled') {
                 $pdo->rollBack();
                 return self::fail('Cannot confirm payment for a cancelled assessment.');
+            }
+
+            // Defense-in-depth (mandatory): recalculate remaining balance at confirmation time.
+            // Multiple pending payments may exist for the same balance; only one that still fits may be confirmed.
+            $amountDue = self::normalizeMoney($assessment['amount_due'] ?? '0.00', true) ?? '0.00';
+            $confirmedPaid = self::confirmedTotalForAssessment($pdo, (int) $payment['assessment_id'], true);
+            $remainingBalance = bccomp($amountDue, $confirmedPaid, 2) > 0 ? bcsub($amountDue, $confirmedPaid, 2) : '0.00';
+            $paymentAmount = self::normalizeMoney($payment['amount'] ?? null, false);
+            if ($paymentAmount === null) {
+                $pdo->rollBack();
+                return self::fail('Pending payment amount is invalid.');
+            }
+            if (bccomp($remainingBalance, '0.00', 2) <= 0) {
+                $pdo->rollBack();
+                return self::fail('This assessment has no remaining balance. The pending payment cannot be confirmed.');
+            }
+            if (bccomp($paymentAmount, $remainingBalance, 2) > 0) {
+                $pdo->rollBack();
+                return self::fail('This pending payment exceeds the current remaining balance and cannot be confirmed.');
             }
 
             $resolvedProvider = $provider ?? self::nullableString($payment['provider'] ?? null);

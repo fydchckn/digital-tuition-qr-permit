@@ -164,7 +164,7 @@ require __DIR__ . '/includes/header.php';
                     <div class="card status-card h-100">
                         <div class="card-body p-4">
                             <p class="section-eyebrow mb-1">System health</p>
-                            <h2 class="h4 mb-3">Setup status</h2>
+                            <h2 class="h4 mb-3">Database status</h2>
 
                             <div class="status-pill mb-2">
                                 <span class="status-dot status-<?= e($databaseState) ?>"></span>
@@ -175,17 +175,9 @@ require __DIR__ . '/includes/header.php';
                                 <?= e($databaseDescription) ?>
                             </p>
 
-                            <span class="badge <?= e($databaseBadgeClass) ?> mb-4">
+                            <span class="badge <?= e($databaseBadgeClass) ?>">
                                 <?= e(ucfirst($databaseState)) ?>
                             </span>
-
-                            <h3 class="h6 text-uppercase text-muted mb-2">Next steps</h3>
-                            <ol class="setup-list mb-0">
-                                <li>Start Apache and MySQL in XAMPP.</li>
-                                <li>Import the provided schema into a fresh database.</li>
-                                <li>Sign in with a seeded test account.</li>
-                                <li>Verify each role and confirm unauthorized pages return 403.</li>
-                            </ol>
                         </div>
                     </div>
                 </div>

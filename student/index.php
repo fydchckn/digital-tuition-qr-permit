@@ -64,9 +64,8 @@ foreach ($assessments as $assessmentRow) {
     $paid = (float) $assessmentRow['confirmed_paid'];
     $balance = max($due - $paid, 0);
 
-    $totalConfirmedPaid += $paid;
-
     if ((string) $assessmentRow['status'] !== 'cancelled') {
+        $totalConfirmedPaid += $paid;
         $totalOutstanding += $balance;
 
         if ($balance > 0.00001) {
@@ -236,10 +235,12 @@ require __DIR__ . '/../includes/header.php';
                         <td class="text-end money">PHP <?= h(studentFormatMoney((string) $balance)) ?></td>
                         <td><span class="badge <?= h($assessmentBadge) ?>"><?= h(studentAssessmentStatusLabel((string) $a['status'])) ?></span></td>
                         <td>
-                            <?php if ((string) $a['status'] !== 'cancelled'): ?>
+                            <?php if ((string) $a['status'] === 'cancelled'): ?>
+                                <span class="text-secondary small">Cancelled</span>
+                            <?php elseif ((float) $balance > 0.00001): ?>
                                 <a class="btn btn-sm btn-outline-primary" href="<?= h(appUrl('student/checkout.php?assessment_id=' . urlencode((string) $a['id']))) ?>">Pay</a>
                             <?php else: ?>
-                                <span class="text-secondary small">Cancelled</span>
+                                <span class="text-secondary small">-</span>
                             <?php endif; ?>
                         </td>
                     </tr>

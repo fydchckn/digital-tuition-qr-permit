@@ -65,23 +65,33 @@ if ($isEdit) {
 if (isAdminPost()) {
     requireAdminCsrf($isEdit ? 'student-form.php?id=' . $userId : 'student-form.php');
 
+    // Auto-generate student number and login credentials on CREATE only.
+    // Existing username/password/student number are preserved on edit.
+    $postData = $_POST;
+    $generatedTempPassword = null;
+    $generatedUsername = null;
+    if (!$isEdit) {
+        $generatedStudentNumber = generateUniqueStudentNumber($pdo);
+        $postData['student_number'] = $generatedStudentNumber;
+        // Username is derived from the generated student number (unique, stable). Admin does not type it.
+        $generatedUsername = strtolower($generatedStudentNumber);
+        $postData['username'] = $generatedUsername;
+        // Secure temporary password (shown once to admin after save; NEVER stored plain).
+        $generatedTempPassword = rtrim(strtr(base64_encode(random_bytes(9)), '+/', 'Aa'), '=') . 'A7m!';
+        $postData['password'] = $generatedTempPassword;
+        $postData['password_confirm'] = $generatedTempPassword;
+    } elseif ($profile !== null) {
+        $postData['student_number'] = (string) $profile['student_number']; // immutable
+        $postData['username'] = (string) ($target['username'] ?? $values['username']); // preserve
+    }
+
     $accountValidation = validateAccountData(
-        $_POST,
+        $postData,
         ['student'],
         !$isEdit,
         $pdo,
         $isEdit ? $userId : null
     );
-
-    // Auto-generate student number on CREATE only; preserve existing on edit (never regenerated).
-    $postData = $_POST;
-    $GLOBALS['__dtp_auto_student_number'] = false;
-    if (!$isEdit) {
-        $postData['student_number'] = ''; // server generates unique number
-        $GLOBALS['__dtp_auto_student_number'] = true;
-    } elseif ($profile !== null) {
-        $postData['student_number'] = (string) $profile['student_number']; // immutable
-    }
 
     $profileValidation = validateStudentProfileData(
         $postData,
@@ -89,14 +99,14 @@ if (isAdminPost()) {
         $profile !== null ? (int) $profile['id'] : null,
         $profile !== null ? (int) $profile['program_id'] : null
     );
-    if (!$isEdit && ($profileValidation['values']['student_number'] ?? '') === '' && empty($profileValidation['errors']['student_number'])) {
-        $profileValidation['values']['student_number'] = generateUniqueStudentNumber($pdo);
-    }
-    $GLOBALS['__dtp_auto_student_number'] = false;
 
     $values = array_merge($profileValidation['values'], $accountValidation['values']);
     $values['role'] = 'student';
     $errors = array_merge($accountValidation['errors'], $profileValidation['errors']);
+    // System-generated on create; not manual form fields.
+    if (!$isEdit) {
+        unset($errors['username'], $errors['password'], $errors['password_confirm']);
+    }
 
     if ($errors === []) {
         try {
@@ -224,7 +234,11 @@ if (isAdminPost()) {
             );
 
             $pdo->commit();
-            setAdminFlash('success', 'Student record created.');
+            $msg = 'Student record created. Student Number: ' . (string) $values['student_number']
+                . ' | Username: ' . (string) $values['username']
+                . ' | Temporary Password (show once): ' . (string) $generatedTempPassword
+                . ' - Give this to the student now. It is stored only as a hash and will not be shown again.';
+            setAdminFlash('success', $msg);
             redirectAdmin('students.php');
         } catch (PDOException $exception) {
             if ($pdo->inTransaction()) {
@@ -283,8 +297,15 @@ adminLayoutStart($pageTitle, $activeAdminNav, $isEdit ? 'Update the account and 
                     <?= adminFieldError($errors, 'full_name') ?>
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label" for="username">Username</label>
-                    <input class="<?= e(adminFieldClass($errors, 'username')) ?>" id="username" name="username" type="text" maxlength="50" autocomplete="off" required value="<?= e($values['username']) ?>">
+                    <label class="form-label" for="username"><?= $isEdit ? 'Username' : 'Username (auto)' ?></label>
+                    <?php if ($isEdit): ?>
+                        <input class="form-control bg-light" id="username" type="text" maxlength="50" readonly value="<?= e($values['username']) ?>">
+                        <input type="hidden" name="username" value="<?= e($values['username']) ?>">
+                        <div class="form-text">Existing login username is preserved.</div>
+                    <?php else: ?>
+                        <input class="form-control bg-light" id="username" type="text" readonly value="Auto-generate on save (from student number)">
+                        <div class="form-text">The login username is generated automatically when the student record is created.</div>
+                    <?php endif; ?>
                     <?= adminFieldError($errors, 'username') ?>
                 </div>
                 <div class="col-md-6">
@@ -301,22 +322,25 @@ adminLayoutStart($pageTitle, $activeAdminNav, $isEdit ? 'Update the account and 
                     </select>
                     <?= adminFieldError($errors, 'status') ?>
                 </div>
+                <?php if ($isEdit): ?>
                 <div class="col-md-6">
-                    <label class="form-label" for="password"><?= $isEdit ? 'New Password (optional)' : 'Initial Password' ?></label>
-                    <input class="<?= e(adminFieldClass($errors, 'password')) ?>" id="password" name="password" type="password" autocomplete="new-password" <?= $isEdit ? '' : 'required' ?>>
+                    <label class="form-label" for="password">New Password (optional)</label>
+                    <input class="<?= e(adminFieldClass($errors, 'password')) ?>" id="password" name="password" type="password" autocomplete="new-password">
                     <?= adminFieldError($errors, 'password') ?>
+                    <div class="form-text">Leave blank to keep the current password. Hashes are never displayed.</div>
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label" for="password_confirm">Confirm Password</label>
-                    <input class="<?= e(adminFieldClass($errors, 'password_confirm')) ?>" id="password_confirm" name="password_confirm" type="password" autocomplete="new-password" <?= $isEdit ? '' : 'required' ?>>
+                    <label class="form-label" for="password_confirm">Confirm New Password</label>
+                    <input class="<?= e(adminFieldClass($errors, 'password_confirm')) ?>" id="password_confirm" name="password_confirm" type="password" autocomplete="new-password">
                     <?= adminFieldError($errors, 'password_confirm') ?>
                 </div>
+                <?php else: ?>
                 <div class="col-12">
-                    <div class="form-text">
-                        Passwords must be at least 12 characters and include at least one letter and one number.
-                        Hashes are never displayed.
+                    <div class="alert alert-info mb-0 py-2">
+                        <strong>Automatic password:</strong> A secure temporary password will be generated when you save this new student record. It will be shown <strong>once</strong> so you can give it to the student. The password is stored only as a hash (never as plain text).
                     </div>
                 </div>
+                <?php endif; ?>
             </div>
 
             <hr class="my-4">
@@ -341,7 +365,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, $isEdit ? 'Update the account and 
                         <option value=""><?= $programs === [] ? 'No programs available' : 'Select a program' ?></option>
                         <?php foreach ($programs as $program): ?>
                             <option value="<?= e((string) $program['id']) ?>" <?= $values['program_id'] === (int) $program['id'] ? 'selected' : '' ?>>
-                                <?= e((string) $program['code']) ?> — <?= e((string) $program['name']) ?><?= (int) $program['is_active'] === 0 ? ' (inactive)' : '' ?>
+                                <?= e((string) $program['code']) ?> - <?= e((string) $program['name']) ?><?= (int) $program['is_active'] === 0 ? ' (inactive)' : '' ?>
                             </option>
                         <?php endforeach; ?>
                     </select>

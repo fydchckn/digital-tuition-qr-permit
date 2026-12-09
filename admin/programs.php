@@ -126,7 +126,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Programs are stored in their own 
                 <h2 class="h5">How academic records work</h2>
                 <p class="small text-muted mb-2">
                     <strong>Programs</strong> are stored in the <code>programs</code> table and can be active or inactive.
-                    <strong>Year levels</strong> are stored as a number (1–6) on each student profile.
+                    <strong>Year levels</strong> are stored as a number (1-6) on each student profile.
                     <strong>Sections</strong> are stored as free text on each student profile.
                 </p>
                 <p class="small text-muted mb-0">
@@ -233,7 +233,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Programs are stored in their own 
                     <select class="form-select" id="program_id" name="program_id" onchange="this.form.submit()">
                         <?php foreach ($programs as $program): ?>
                             <option value="<?= e((string) $program['id']) ?>" <?= $selectedProgramId === (int) $program['id'] ? 'selected' : '' ?>>
-                                <?= e((string) $program['code']) ?> — <?= e((string) $program['name']) ?>
+                                <?= e((string) $program['code']) ?> - <?= e((string) $program['name']) ?>
                             </option>
                         <?php endforeach; ?>
                     </select>

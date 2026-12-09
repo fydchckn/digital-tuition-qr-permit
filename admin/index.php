@@ -35,7 +35,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage user accounts, academic re
             <div>
                 <p class="stat-label">Active Users</p>
                 <p class="stat-value"><?= e((string) $counts['active_users']) ?></p>
-                <p class="stat-meta">Accounts with active access</p>
+                <p class="stat-meta">All roles, active status only</p>
             </div>
         </div>
     </div>
@@ -43,9 +43,9 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage user accounts, academic re
         <div class="card shadow-sm stat-card">
             <span class="stat-icon is-info" aria-hidden="true"><i class="bi bi-mortarboard-fill"></i></span>
             <div>
-                <p class="stat-label">Student Accounts</p>
+                <p class="stat-label">Student Accounts (All Statuses)</p>
                 <p class="stat-value"><?= e((string) $counts['students']) ?></p>
-                <p class="stat-meta">Registered student records</p>
+                <p class="stat-meta">Includes active and inactive student accounts</p>
             </div>
         </div>
     </div>
@@ -53,9 +53,9 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage user accounts, academic re
         <div class="card shadow-sm stat-card">
             <span class="stat-icon is-accent" aria-hidden="true"><i class="bi bi-person-badge-fill"></i></span>
             <div>
-                <p class="stat-label">Staff Accounts</p>
+                <p class="stat-label">Staff Accounts (All Statuses)</p>
                 <p class="stat-value"><?= e((string) $counts['staff']) ?></p>
-                <p class="stat-meta">Admin, teacher, and cashier</p>
+                <p class="stat-meta">Admin, teacher, and cashier accounts</p>
             </div>
         </div>
     </div>
@@ -127,6 +127,21 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage user accounts, academic re
 
 </div>
 
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-white">
+        <h2 class="h5 mb-0">System notes</h2>
+    </div>
+    <div class="card-body">
+        <ul class="list-unstyled mb-0">
+            <li class="mb-2"><span class="badge text-bg-primary me-2">Note</span>Database connection is available for this page load (<?= e((string) $pdo->getAttribute(PDO::ATTR_DRIVER_NAME)) ?>).</li>
+            <li class="mb-2"><span class="badge text-bg-primary me-2">Note</span>Role-based access control is enforced by the application.</li>
+            <li class="mb-2"><span class="badge text-bg-primary me-2">Note</span>Password hashing is active (password hashes are never shown).</li>
+            <li class="mb-0"><span class="badge text-bg-primary me-2">Info</span>Admin can manage users, students, staff, programs, and review audit logs.</li>
+        </ul>
+        <p class="small text-muted mt-3 mb-0">These are static informational notes, not live system health checks.</p>
+    </div>
+</div>
+
 <div class="card shadow-sm table-card">
     <div class="card-header bg-white">
         <div class="section-heading mb-0">
@@ -160,7 +175,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage user accounts, academic re
                             <td class="fw-semibold"><?= e((string) ($row['actor_name'] ?? 'System/Unknown')) ?></td>
                             <td><code><?= e((string) $row['action']) ?></code></td>
                             <td class="small text-muted">
-                                <?= e((string) ($row['entity_type'] ?? '—')) ?>
+                                <?= e((string) ($row['entity_type'] ?? '-')) ?>
                                 <?php if ($row['entity_id'] !== null): ?>
                                     #<?= e((string) $row['entity_id']) ?>
                                 <?php endif; ?>
@@ -174,3 +189,4 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage user accounts, academic re
 </div>
 <?php
 adminLayoutEnd();
+

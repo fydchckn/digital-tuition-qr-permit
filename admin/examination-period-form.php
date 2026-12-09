@@ -204,14 +204,27 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Examination periods are never har
 
             <div class="row g-3">
                 <div class="col-md-6">
-                    <label class="form-label" for="name">Examination Period Name</label>
-                    <input class="<?= e(adminFieldClass($errors, 'name')) ?>" id="name" name="name" type="text" maxlength="150" required value="<?= e($values['name']) ?>" placeholder="e.g. Preliminary Examination">
+                    <label class="form-label" for="name">Examination Period</label>
+                    <?php $nameOptions = examPeriodNameOptions(); $currentName = (string) $values['name']; if ($currentName !== '' && !in_array($currentName, $nameOptions, true)) { array_unshift($nameOptions, $currentName); } ?>
+                    <select class="<?= e(adminFieldClass($errors, 'name', 'form-select')) ?>" id="name" name="name" required>
+                        <option value="">Select examination period</option>
+                        <?php foreach ($nameOptions as $nameOpt): ?>
+                            <option value="<?= e($nameOpt) ?>" <?= $currentName === $nameOpt ? 'selected' : '' ?>><?= e($nameOpt) ?></option>
+                        <?php endforeach; ?>
+                    </select>
                     <?= adminFieldError($errors, 'name') ?>
                 </div>
                 <div class="col-md-3">
                     <label class="form-label" for="school_year">School Year</label>
-                    <input class="<?= e(adminFieldClass($errors, 'school_year')) ?>" id="school_year" name="school_year" type="text" maxlength="20" required value="<?= e($values['school_year']) ?>" placeholder="2026-2027">
+                    <?php $syOptions = schoolYearOptions($pdo); $currentSy = (string) $values['school_year']; if ($currentSy !== '' && !in_array($currentSy, $syOptions, true)) { array_unshift($syOptions, $currentSy); } ?>
+                    <select class="<?= e(adminFieldClass($errors, 'school_year', 'form-select')) ?>" id="school_year" name="school_year" required>
+                        <option value="">Select school year</option>
+                        <?php foreach ($syOptions as $sy): ?>
+                            <option value="<?= e($sy) ?>" <?= $currentSy === $sy ? 'selected' : '' ?>><?= e($sy) ?></option>
+                        <?php endforeach; ?>
+                    </select>
                     <?= adminFieldError($errors, 'school_year') ?>
+                    <div class="form-text">Controlled format: YYYY-YYYY.</div>
                 </div>
                 <div class="col-md-3">
                     <label class="form-label" for="semester">Term / Semester</label>
@@ -237,24 +250,25 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Examination periods are never har
                     <label class="form-label" for="assessment_due_date">Payment Due Date (optional)</label>
                     <input class="<?= e(adminFieldClass($errors, 'assessment_due_date')) ?>" id="assessment_due_date" name="assessment_due_date" type="date" value="<?= e($values['assessment_due_date']) ?>">
                     <?= adminFieldError($errors, 'assessment_due_date') ?>
+                    <div class="form-text">Informational only (does not block payment).</div>
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label" for="payment_cutoff_date">Payment Cutoff Date (optional)</label>
+                    <label class="form-label" for="payment_cutoff_date">Payment Cutoff Date (optional, not enforced)</label>
                     <input class="<?= e(adminFieldClass($errors, 'payment_cutoff_date')) ?>" id="payment_cutoff_date" name="payment_cutoff_date" type="date" value="<?= e($values['payment_cutoff_date']) ?>">
                     <?= adminFieldError($errors, 'payment_cutoff_date') ?>
-                    <div class="form-text">Must be on/after due date and not after exam end.</div>
+                    <div class="form-text">Reference only. The system does not block payments based on this date.</div>
                 </div>
 
                 <div class="col-md-3">
-                    <label class="form-label" for="permit_validity_start_date">Permit Validity Start (optional)</label>
+                    <label class="form-label" for="permit_validity_start_date">QR Scanning Starts (optional)</label>
                     <input class="<?= e(adminFieldClass($errors, 'permit_validity_start_date')) ?>" id="permit_validity_start_date" name="permit_validity_start_date" type="date" value="<?= e($values['permit_validity_start_date']) ?>">
                     <?= adminFieldError($errors, 'permit_validity_start_date') ?>
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label" for="permit_validity_end_date">Permit Validity End (optional)</label>
+                    <label class="form-label" for="permit_validity_end_date">QR Scanning Ends (optional)</label>
                     <input class="<?= e(adminFieldClass($errors, 'permit_validity_end_date')) ?>" id="permit_validity_end_date" name="permit_validity_end_date" type="date" value="<?= e($values['permit_validity_end_date']) ?>">
                     <?= adminFieldError($errors, 'permit_validity_end_date') ?>
-                    <div class="form-text">Set both permit dates, or leave both blank.</div>
+                    <div class="form-text">Optional security setting (controls when QR scanning is accepted). Leave blank to use exam dates. Does not block early QR generation.</div>
                 </div>
 
                 <div class="col-md-3">

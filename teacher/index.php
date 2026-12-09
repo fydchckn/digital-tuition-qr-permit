@@ -47,7 +47,7 @@ require __DIR__ . '/../includes/header.php';
                 <div class="d-flex flex-wrap gap-2">
                     <a class="btn btn-primary" href="<?= e(appUrl('teacher/scanner.php')) ?>">
                         <i class="bi bi-camera-video" aria-hidden="true"></i>
-                        Start Scanning
+                        Open Scanner
                     </a>
                     <a class="btn btn-outline-secondary" href="<?= e(appUrl('teacher/scanner.php')) ?>#manual-entry">
                         <i class="bi bi-keyboard" aria-hidden="true"></i>

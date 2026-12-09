@@ -205,6 +205,7 @@ require __DIR__ . '/../includes/header.php';
                         </div>
                     </div>
                     <p class="text-secondary">Present this QR code to the proctor on exam day. The QR contains a secure verification token (not your permit number). The token is not shown as text.</p>
+                    <p class="small text-secondary mb-1">This same QR permit can be used for <strong>different exam sessions</strong> in the same period, but it can be scanned successfully only <strong>once per session</strong> (e.g., Mathematics once, Programming once).</p>
                     <p class="small text-danger mb-0">
                         <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
                         If you regenerate the QR, the previous active QR token is invalidated.
@@ -368,8 +369,8 @@ require __DIR__ . '/../includes/header.php';
                     <div class="alert alert-info app-alert" role="alert">
                         <i class="bi bi-info-circle-fill app-alert-icon" aria-hidden="true"></i>
                         <span>
-                            An active QR token exists for this permit (expires: <?= h((string) $activeTokenRow['expires_at']) ?> UTC).
-                            The raw QR token is shown only once at generation and cannot be retrieved again.
+                            An active QR code is already set for this permit. For security, the QR is shown only once when generated and cannot be retrieved again.
+                            If you lost it, regenerate it (this invalidates the previous QR).
                         </span>
                     </div>
                     <form method="post" action="<?= h(appUrl('student/permit.php?assessment_id=' . urlencode((string) $selected['id']))) ?>" onsubmit="return confirm('Regenerate QR token? This will invalidate the previous active token. Continue?');">
@@ -408,8 +409,8 @@ require __DIR__ . '/../includes/header.php';
                     <div class="alert alert-secondary app-alert" role="alert">
                         <i class="bi bi-qr-code app-alert-icon" aria-hidden="true"></i>
                         <span>
-                            No active QR token found for this issued permit. You can generate your QR now.
-                            The QR token will be shown only once (save/screenshot it). The QR becomes scannable only during the permit validity window.
+                            No active QR code found for this issued permit. You can generate your QR now.
+                            The QR will be shown only once (save or screenshot it). The same QR can be used for different exam sessions, but only once per session, and only during the exam/scanning window.
                         </span>
                     </div>
                     <?php if (!$permitWindowOpen && $permitWindowStart !== ''): ?>
@@ -417,8 +418,7 @@ require __DIR__ . '/../includes/header.php';
                             <i class="bi bi-info-circle-fill app-alert-icon" aria-hidden="true"></i>
                             <span>
                                 <strong>Early QR generation is allowed.</strong>
-                                Your permit validity/scanning window starts on <strong><?= h($permitWindowStart) ?></strong><?php if ($permitWindowEnd !== ''): ?> and ends on <strong><?= h($permitWindowEnd) ?></strong><?php endif; ?>.
-                                You may generate your QR now, but it will be accepted by the scanner only once the validity window starts.
+                                You can generate your QR now. Scanner verification will accept it only when the exam/scanning window opens (starts <?= h($permitWindowStart) ?>).
                             </span>
                         </div>
                     <?php endif; ?>

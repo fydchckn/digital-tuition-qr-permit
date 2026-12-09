@@ -97,6 +97,7 @@ function buildAssessmentPreview(PDO $pdo, int $periodId, int $programId, int $ye
         'no_fee_schedule' => 0,
         'inactive_student' => 0,
         'inactive_fee' => 0,
+        'period_not_open' => 0,
         'invalid' => 0,
     ];
 
@@ -105,7 +106,7 @@ function buildAssessmentPreview(PDO $pdo, int $periodId, int $programId, int $ye
         $fee = selectMatchingFeeSchedule($feeList, (int) $student['program_id'], (int) $student['year_level'], (string) ($student['section'] ?? ''));
         $feeScope = $fee !== null ? feeScheduleScopeLabel($fee) : null;
         $status = 'ready';
-        $reason = 'Ready to generate.';
+        $reason = 'Ready to generate when the selected examination period is open.';
 
         if ((string) $student['user_status'] !== 'active') {
             $status = 'inactive_student';
@@ -119,6 +120,9 @@ function buildAssessmentPreview(PDO $pdo, int $periodId, int $programId, int $ye
         } elseif ((int) $fee['is_active'] !== 1) {
             $status = 'inactive_fee';
             $reason = 'The most specific matching fee schedule is inactive (' . $feeScope . '). No less-specific schedule will be substituted.';
+        } elseif ((string) ($period['status'] ?? '') !== 'open') {
+            $status = 'period_not_open';
+            $reason = 'Generation unavailable because the selected examination period is not open.';
         }
 
         if (isset($summary[$status])) {
@@ -237,39 +241,52 @@ if (isAdminPost()) {
                     continue;
                 }
 
-                $insert = $pdo->prepare(
-                    'INSERT INTO assessments (student_id, examination_period_id, fee_schedule_id, amount_due, status, remarks)
-                     VALUES (:student_id, :examination_period_id, :fee_schedule_id, :amount_due, :status, :remarks)'
-                );
-                $insert->execute([
-                    'student_id' => $row['student_profile_id'],
-                    'examination_period_id' => $selectedPeriodId,
-                    'fee_schedule_id' => (int) $fee['id'],
-                    'amount_due' => number_format((float) $fee['amount'], 2, '.', ''),
-                    'status' => 'unpaid',
-                    'remarks' => 'Generated from fee schedule by admin.',
-                ]);
-
-                $assessmentId = (int) $pdo->lastInsertId();
-                $generated++;
-                $generatedRows[] = $row['student_number'] . ' (' . $row['full_name'] . ')';
-
-                writeAuditLog(
-                    $pdo,
-                    $actorId,
-                    'assessment_generated',
-                    'assessment',
-                    $assessmentId,
-                    null,
-                    [
+                try {
+                    $insert = $pdo->prepare(
+                        'INSERT INTO assessments (student_id, examination_period_id, fee_schedule_id, amount_due, status, remarks)
+                         VALUES (:student_id, :examination_period_id, :fee_schedule_id, :amount_due, :status, :remarks)'
+                    );
+                    $insert->execute([
                         'student_id' => $row['student_profile_id'],
-                        'student_number' => $row['student_number'],
                         'examination_period_id' => $selectedPeriodId,
                         'fee_schedule_id' => (int) $fee['id'],
                         'amount_due' => number_format((float) $fee['amount'], 2, '.', ''),
                         'status' => 'unpaid',
-                    ]
-                );
+                        'remarks' => 'Generated from fee schedule by admin.',
+                    ]);
+
+                    $assessmentId = (int) $pdo->lastInsertId();
+                    $generated++;
+                    $generatedRows[] = $row['student_number'] . ' (' . $row['full_name'] . ')';
+
+                    writeAuditLog(
+                        $pdo,
+                        $actorId,
+                        'assessment_generated',
+                        'assessment',
+                        $assessmentId,
+                        null,
+                        [
+                            'student_id' => $row['student_profile_id'],
+                            'student_number' => $row['student_number'],
+                            'examination_period_id' => $selectedPeriodId,
+                            'fee_schedule_id' => (int) $fee['id'],
+                            'amount_due' => number_format((float) $fee['amount'], 2, '.', ''),
+                            'status' => 'unpaid',
+                        ]
+                    );
+                } catch (PDOException $e) {
+                    // Expected only for a concurrent duplicate (same student+period). Keep batch moving.
+                    $sqlState = (string) $e->getCode();
+                    $driverCode = (int) ($e->errorInfo[1] ?? 0);
+                    $msg = strtolower((string) $e->getMessage());
+                    $isDuplicateAssessment = ($sqlState === '23000' && $driverCode === 1062 && (strpos($msg, 'uq_assessments_student_period') !== false || strpos($msg, 'duplicate') !== false));
+                    if ($isDuplicateAssessment) {
+                        $skipped++;
+                        continue;
+                    }
+                    throw $e; // Unrelated DB error: preserve existing rollback/failure behavior.
+                }
             }
 
             $summary = [
@@ -397,7 +414,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Preview and generate student exam
                 <select class="form-select" id="program_id" name="program_id">
                     <option value="">All programs</option>
                     <?php foreach ($programs as $program): ?>
-                        <option value="<?= e((string) $program['id']) ?>" <?= $programFilter === (int) $program['id'] ? 'selected' : '' ?>><?= e((string) $program['code']) ?> — <?= e((string) $program['name']) ?></option>
+                        <option value="<?= e((string) $program['id']) ?>" <?= $programFilter === (int) $program['id'] ? 'selected' : '' ?>><?= e((string) $program['code']) ?> ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â <?= e((string) $program['name']) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -452,7 +469,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Preview and generate student exam
                         <tbody>
                         <?php foreach ($generationResult['rejected'] as $row): ?>
                             <tr>
-                                <td><?= e((string) $row['student_number']) ?> — <?= e((string) $row['full_name']) ?></td>
+                                <td><?= e((string) $row['student_number']) ?> ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â <?= e((string) $row['full_name']) ?></td>
                                 <td><?= e((string) $row['program_code']) ?></td>
                                 <td>Y<?= e((string) $row['year_level']) ?><?= $row['section'] !== '' ? ' / ' . e((string) $row['section']) : '' ?></td>
                                 <td class="small"><?= e((string) ($row['fee_scope'] ?? 'No matching schedule')) ?></td>
@@ -473,13 +490,16 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Preview and generate student exam
             <h2 class="h5 mb-0">Preview Result</h2>
         </div>
         <div class="card-body">
+            <?php if (is_array($selectedPeriod) && (string)($selectedPeriod['status'] ?? '') !== 'open'): ?>
+                <div class="alert alert-warning mb-3">This examination period is <strong><?= e(examPeriodStatusLabel((string)($selectedPeriod['status'] ?? ''))) ?></strong>. Assessment generation is unavailable until the period is open. Rows that would otherwise be ready are marked as &quot;Period Not Open&quot;.</div>
+            <?php endif; ?>
             <div class="row g-2 mb-3">
-                <div class="col-6 col-md-2"><div class="border rounded p-2 text-center"><div class="small text-muted">Total</div><div class="fw-semibold"><?= e((string) $previewSummary['total']) ?></div></div></div>
-                <div class="col-6 col-md-2"><div class="border rounded p-2 text-center"><div class="small text-muted">Ready</div><div class="fw-semibold text-success"><?= e((string) $previewSummary['ready']) ?></div></div></div>
-                <div class="col-6 col-md-2"><div class="border rounded p-2 text-center"><div class="small text-muted">Already assessed</div><div class="fw-semibold"><?= e((string) $previewSummary['already_assessed']) ?></div></div></div>
-                <div class="col-6 col-md-2"><div class="border rounded p-2 text-center"><div class="small text-muted">No fee schedule</div><div class="fw-semibold text-danger"><?= e((string) $previewSummary['no_fee_schedule']) ?></div></div></div>
-                <div class="col-6 col-md-2"><div class="border rounded p-2 text-center"><div class="small text-muted">Inactive fee</div><div class="fw-semibold text-danger"><?= e((string) $previewSummary['inactive_fee']) ?></div></div></div>
-                <div class="col-6 col-md-2"><div class="border rounded p-2 text-center"><div class="small text-muted">Inactive student</div><div class="fw-semibold"><?= e((string) $previewSummary['inactive_student']) ?></div></div></div>
+                <div class="col-6 col-md-2"><div class="border rounded p-2 text-center"><div class="small text-muted">Total</div><div class="fw-semibold"><?= e((string) ($previewSummary['total'] ?? 0)) ?></div></div></div>
+                <div class="col-6 col-md-2"><div class="border rounded p-2 text-center"><div class="small text-muted">Ready (Period Open)</div><div class="fw-semibold text-success"><?= e((string) ($previewSummary['ready'] ?? 0)) ?></div></div></div>
+                <div class="col-6 col-md-2"><div class="border rounded p-2 text-center"><div class="small text-muted">Period not open</div><div class="fw-semibold text-warning"><?= e((string) ($previewSummary['period_not_open'] ?? 0)) ?></div></div></div>
+                <div class="col-6 col-md-2"><div class="border rounded p-2 text-center"><div class="small text-muted">Already assessed</div><div class="fw-semibold"><?= e((string) ($previewSummary['already_assessed'] ?? 0)) ?></div></div></div>
+                <div class="col-6 col-md-2"><div class="border rounded p-2 text-center"><div class="small text-muted">No fee / inactive fee</div><div class="fw-semibold text-danger"><?= e((string) ((int)($previewSummary['no_fee_schedule'] ?? 0) + (int)($previewSummary['inactive_fee'] ?? 0))) ?></div></div></div>
+                <div class="col-6 col-md-2"><div class="border rounded p-2 text-center"><div class="small text-muted">Inactive / invalid</div><div class="fw-semibold"><?= e((string) ((int)($previewSummary['inactive_student'] ?? 0) + (int)($previewSummary['invalid'] ?? 0))) ?></div></div></div>
             </div>
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0">
@@ -496,9 +516,9 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Preview and generate student exam
                                 </td>
                                 <td><?= e($row['program_code']) ?></td>
                                 <td>Y<?= e((string) $row['year_level']) ?><?= $row['section'] !== '' ? ' / ' . e($row['section']) : '' ?></td>
-                                <td class="small"><?= e((string) ($row['fee_name'] ?? '—')) ?></td>
+                                <td class="small"><?= e((string) ($row['fee_name'] ?? 'ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â')) ?></td>
                                 <td class="small"><?= e((string) ($row['fee_scope'] ?? 'No matching schedule')) ?></td>
-                                <td><?= $row['amount'] !== null ? 'PHP ' . e(formatMoney((string) $row['amount'])) : '—' ?></td>
+                                <td><?= $row['amount'] !== null ? 'PHP ' . e(formatMoney((string) $row['amount'])) : 'ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â' ?></td>
                                 <td>
                                     <?php if ($row['status'] === 'ready'): ?>
                                         <span class="badge text-bg-success">Ready</span>

@@ -857,7 +857,7 @@ function validateProgramData(array $input, PDO $pdo, ?int $excludeProgramId = nu
 function adminDateTime(?string $value): string
 {
     if ($value === null || $value === '') {
-        return '—';
+        return 'â€”';
     }
 
     return $value . ' UTC';
@@ -869,7 +869,7 @@ function adminDateTime(?string $value): string
 function auditSummary(?string $json, int $maxLength = 140): string
 {
     if ($json === null || $json === '') {
-        return '—';
+        return 'â€”';
     }
 
     $decoded = json_decode($json, true);
@@ -962,12 +962,187 @@ function semesterLabel(string $semester): string
 }
 
 /**
+ * Semester options for the new guided setup (Phase 1 focuses on First/Second).
+ * Summer remains supported elsewhere for backward compatibility.
+ */
+function guidedSemesterValues(): array
+{
+    return ['first', 'second'];
+}
+
+/**
+ * Canonical 4 examination period names per semester (display/default).
+ */
+function canonicalExamPeriodNames(): array
+{
+    return ['Preliminary Examination', 'Midterm Examination', 'Prefinal Examination', 'Final Examination'];
+}
+
+/**
+ * Accept legacy/short names already present in DB and map them to canonical slots.
+ * Prevents duplicate periods when existing records use names like "Prelim"/"Prefinal".
+ *
+ * @return string[]
+ */
+function examPeriodNameAliases(string $canonical): array
+{
+    return match ($canonical) {
+        'Preliminary Examination' => ['Preliminary Examination', 'Prelim', 'Preliminary', 'Prelim Exam', 'Preliminary Exam'],
+        'Midterm Examination' => ['Midterm Examination', 'Midterm', 'Midterm Exam'],
+        'Prefinal Examination' => ['Prefinal Examination', 'Pre-Final Examination', 'Prefinal', 'Pre-Final', 'Semi-Final Examination', 'Semi Final Examination', 'Semi-final Examination'],
+        'Final Examination' => ['Final Examination', 'Final', 'Finals', 'Final Exam'],
+        default => [$canonical],
+    };
+}
+
+function findExamPeriodByAliases(PDO $pdo, string $schoolYear, string $semester, string $canonicalName): ?array
+{
+    $aliases = examPeriodNameAliases($canonicalName);
+    $placeholders = implode(',', array_fill(0, count($aliases), '?'));
+    $sql = "SELECT * FROM examination_periods WHERE school_year = ? AND semester = ? AND name IN ($placeholders) ORDER BY id ASC LIMIT 1";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute(array_merge([$schoolYear, $semester], $aliases));
+    $row = $stmt->fetch();
+    return $row === false ? null : $row;
+}
+
+/**
+ * Load existing semester setup for the guided setup page.
+ *
+ * @return array<string,array{period:?array,fees:array<int,array<string,mixed>>}>
+ */
+function loadSemesterPeriodSetup(PDO $pdo, string $schoolYear, string $semester): array
+{
+    $result = [];
+    foreach (canonicalExamPeriodNames() as $name) {
+        $period = findExamPeriodByAliases($pdo, $schoolYear, $semester, $name);
+        $fees = [];
+        if ($period !== null) {
+            $st = $pdo->prepare('SELECT id, program_id, year_level, section, name, amount, is_active FROM fee_schedules WHERE examination_period_id = :ep ORDER BY program_id ASC, year_level IS NULL DESC, year_level ASC, section IS NULL DESC, section ASC, id ASC');
+            $st->execute(['ep' => (int) $period['id']]);
+            $fees = $st->fetchAll() ?: [];
+        }
+        $result[$name] = ['period' => $period, 'fees' => $fees];
+    }
+    return $result;
+}
+
+function semesterCalendarTableExists(PDO $pdo): bool
+{
+    static $cache = null;
+    if ($cache !== null) {
+        return $cache;
+    }
+    try {
+        $stmt = $pdo->prepare("SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'semester_calendars' LIMIT 1");
+        $stmt->execute();
+        $cache = $stmt->fetchColumn() !== false;
+    } catch (Throwable $e) {
+        $cache = false; // backward compatible if migration not applied yet
+    }
+    return $cache;
+}
+
+/** @return array{school_year:string,semester:string,start_date:string,end_date:string}|null */
+function loadSemesterCalendar(PDO $pdo, string $schoolYear, string $semester): ?array
+{
+    if (!semesterCalendarTableExists($pdo)) {
+        return null;
+    }
+    $stmt = $pdo->prepare('SELECT school_year, semester, start_date, end_date FROM semester_calendars WHERE school_year = :school_year AND semester = :semester LIMIT 1');
+    $stmt->execute(['school_year' => $schoolYear, 'semester' => $semester]);
+    $row = $stmt->fetch();
+    if ($row === false) {
+        return null;
+    }
+    return [
+        'school_year' => (string) $row['school_year'],
+        'semester' => (string) $row['semester'],
+        'start_date' => (string) $row['start_date'],
+        'end_date' => (string) $row['end_date'],
+    ];
+}
+
+function upsertSemesterCalendar(PDO $pdo, string $schoolYear, string $semester, string $startDate, string $endDate): void
+{
+    $stmt = $pdo->prepare(
+        'INSERT INTO semester_calendars (school_year, semester, start_date, end_date)
+         VALUES (:school_year, :semester, :start_date, :end_date)
+         ON DUPLICATE KEY UPDATE start_date = VALUES(start_date), end_date = VALUES(end_date)'
+    );
+    $stmt->execute([
+        'school_year' => $schoolYear,
+        'semester' => $semester,
+        'start_date' => $startDate,
+        'end_date' => $endDate,
+    ]);
+}
+
+/**
+ * @return array{values:array<string,string>,errors:array<string,string>}
+ */
+function validateSemesterCalendarData(array $input, PDO $pdo): array
+{
+    $values = [
+        'school_year' => adminInput($input, 'school_year'),
+        'semester' => adminInput($input, 'semester'),
+        'semester_start_date' => adminInput($input, 'semester_start_date'),
+        'semester_end_date' => adminInput($input, 'semester_end_date'),
+    ];
+    $errors = [];
+
+    if ($values['school_year'] === '' || !preg_match('/^\d{4}-\d{4}$/', $values['school_year'])) {
+        $errors['school_year'] = 'Select a valid school year (YYYY-YYYY).';
+    } else {
+        [$syStart, $syEnd] = array_map('intval', explode('-', $values['school_year']));
+        if ($syEnd !== $syStart + 1) {
+            $errors['school_year'] = 'The school year end must be one year after the start (example: 2026-2027).';
+        }
+    }
+
+    if (!in_array($values['semester'], semesterValues(), true)) {
+        $errors['semester'] = 'Select a valid semester.';
+    }
+
+    $start = null;
+    $end = null;
+    if ($values['semester_start_date'] === '' || !isValidDate($values['semester_start_date'])) {
+        $errors['semester_start_date'] = 'Enter a valid semester start date.';
+    } else {
+        $start = $values['semester_start_date'];
+    }
+    if ($values['semester_end_date'] === '' || !isValidDate($values['semester_end_date'])) {
+        $errors['semester_end_date'] = 'Enter a valid semester end date.';
+    } else {
+        $end = $values['semester_end_date'];
+    }
+    if ($start !== null && $end !== null && $end < $start) {
+        $errors['semester_end_date'] = 'Semester end date must be on or after the semester start date.';
+    }
+
+    // When school year is valid, keep semester dates within the school-year calendar years (reasonable guard, not hardcoded to current year).
+    if (empty($errors['school_year']) && preg_match('/^\d{4}-\d{4}$/', $values['school_year'])) {
+        [$syStart, $syEnd] = array_map('intval', explode('-', $values['school_year']));
+        foreach (['semester_start_date' => $start, 'semester_end_date' => $end] as $field => $d) {
+            if ($d !== null) {
+                $yr = (int) substr($d, 0, 4);
+                if ($yr < $syStart || $yr > $syEnd) {
+                    $errors[$field] = 'Semester dates must fall within school year ' . $values['school_year'] . '.';
+                }
+            }
+        }
+    }
+
+    return ['values' => $values, 'errors' => $errors];
+}
+
+/**
  * Format a date value for display.
  */
 function adminDate(?string $value): string
 {
     if ($value === null || $value === '') {
-        return '—';
+        return 'â€”';
     }
 
     return $value;
@@ -986,6 +1161,41 @@ function formatMoney(string|int|float $amount): string
  *
  * @return array{values: array<string, string>, errors: array<string, string>}
  */
+
+/**
+ * Controlled school-year options (current window) plus any existing values.
+ *
+ * @return string[]
+ */
+function schoolYearOptions(PDO $pdo): array
+{
+    $start = 2020;
+    $end = 2035; // configurable range; not hardcoded to "current year only"
+    $options = [];
+    for ($y = $start; $y <= $end; $y++) {
+        $options[] = $y . '-' . ($y + 1);
+    }
+    // Keep existing DB values selectable/editable even if outside the default window.
+    $rows = $pdo->query("SELECT DISTINCT school_year FROM examination_periods WHERE school_year IS NOT NULL AND school_year <> '' ORDER BY school_year DESC")->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($rows as $sy) {
+        $sy = trim((string) $sy);
+        if ($sy !== '' && !in_array($sy, $options, true)) {
+            $options[] = $sy;
+        }
+    }
+    rsort($options);
+    return array_values(array_unique($options));
+}
+
+/**
+ * Suggested examination-period name options.
+ *
+ * @return string[]
+ */
+function examPeriodNameOptions(): array
+{
+    return ['Preliminary Examination', 'Midterm Examination', 'Prefinal Examination', 'Final Examination'];
+}
 function validateExamPeriodData(array $input, PDO $pdo, ?int $excludeId = null): array
 {
     $values = [
@@ -1016,7 +1226,22 @@ function validateExamPeriodData(array $input, PDO $pdo, ?int $excludeId = null):
     } else {
         [$startYear, $endYear] = array_map('intval', explode('-', $values['school_year']));
         if ($endYear !== $startYear + 1) {
-            $errors['school_year'] = 'The school year end must be one year after the start.';
+            $errors['school_year'] = 'The school year end must be one year after the start (example: 2026-2027).';
+        } elseif ($startYear < 2000 || $startYear > 2100) {
+            $errors['school_year'] = 'Enter a valid school year between 2000-2001 and 2100-2101.';
+        }
+    }
+
+    // Exam dates must fall within the configured school-year calendar years.
+    if (empty($errors['school_year']) && preg_match('/^\d{4}-\d{4}$/', $values['school_year'])) {
+        [$syStart, $syEnd] = array_map('intval', explode('-', $values['school_year']));
+        foreach (['exam_start_date' => 'Exam start date', 'exam_end_date' => 'Exam end date'] as $field => $label) {
+            if ($values[$field] !== '' && isValidDate($values[$field])) {
+                $yr = (int) substr($values[$field], 0, 4);
+                if ($yr < $syStart || $yr > $syEnd) {
+                    $errors[$field] = $label . ' must fall within school year ' . $values['school_year'] . '.';
+                }
+            }
         }
     }
 
@@ -1110,6 +1335,19 @@ function validateExamPeriodData(array $input, PDO $pdo, ?int $excludeId = null):
         }
         if ($startDate !== null && $permitEnd < $startDate) {
             $errors['permit_validity_end_date'] = 'Permit validity end date must not be before the exam start date.';
+        }
+    }
+
+    // If a semester calendar is configured, exam period dates must fall within it (backward compatible).
+    if ($startDate !== null && $endDate !== null && $values['school_year'] !== '' && $values['semester'] !== '' && semesterCalendarTableExists($pdo)) {
+        $cal = loadSemesterCalendar($pdo, $values['school_year'], $values['semester']);
+        if ($cal !== null) {
+            if ($startDate < (string) $cal['start_date'] || $startDate > (string) $cal['end_date']) {
+                $errors['exam_start_date'] = 'Exam start date must fall within the configured ' . semesterLabel($values['semester']) . ' dates (' . $cal['start_date'] . ' to ' . $cal['end_date'] . ').';
+            }
+            if ($endDate < (string) $cal['start_date'] || $endDate > (string) $cal['end_date']) {
+                $errors['exam_end_date'] = 'Exam end date must fall within the configured ' . semesterLabel($values['semester']) . ' dates (' . $cal['start_date'] . ' to ' . $cal['end_date'] . ').';
+            }
         }
     }
 
@@ -1408,8 +1646,7 @@ function selectMatchingFeeSchedule(array $feeList, int $programId, int $yearLeve
 function feeScheduleScopeLabel(array $fee): string
 {
     $yearLevel = $fee['year_level'] ?? null;
-    $section = isset($fee['section']) ? trim((string) $fee['section']) : '';
-
+    $section = trim((string) ($fee['section'] ?? ''));
     $hasYear = $yearLevel !== null && $yearLevel !== '';
     $hasSection = $section !== '';
 
@@ -1424,4 +1661,44 @@ function feeScheduleScopeLabel(array $fee): string
     }
 
     return 'Program-wide (all year levels/sections)';
+}
+
+/**
+ * @return array<int,array<string,mixed>>
+ */
+function examSessionsForPeriod(PDO $pdo, int $periodId, bool $activeOnly = false): array
+{
+    if ($periodId <= 0) {
+        return [];
+    }
+    $sql = 'SELECT id, examination_period_id, session_name, exam_date, start_time, end_time, is_active, created_at, updated_at
+            FROM exam_sessions WHERE examination_period_id = :pid';
+    if ($activeOnly) {
+        $sql .= ' AND is_active = 1';
+    }
+    $sql .= ' ORDER BY exam_date ASC, start_time ASC, session_name ASC, id ASC';
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute(['pid' => $periodId]);
+    $rows = $stmt->fetchAll();
+    return is_array($rows) ? $rows : [];
+}
+
+function examSessionLabel(array $row): string
+{
+    $label = (string) ($row['session_name'] ?? 'Session');
+    $date = trim((string) ($row['exam_date'] ?? ''));
+    $start = trim((string) ($row['start_time'] ?? ''));
+    $end = trim((string) ($row['end_time'] ?? ''));
+    if ($date !== '') {
+        $label .= ' (' . $date . ')';
+    }
+    if ($start !== '' && $end !== '') {
+        $label .= ' ' . substr($start, 0, 5) . '-' . substr($end, 0, 5);
+    } elseif ($start !== '') {
+        $label .= ' ' . substr($start, 0, 5);
+    }
+    if ((int) ($row['is_active'] ?? 1) !== 1) {
+        $label .= ' [Inactive]';
+    }
+    return $label;
 }

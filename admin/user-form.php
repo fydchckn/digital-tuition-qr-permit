@@ -50,6 +50,23 @@ if (isAdminPost()) {
     $values = $validation['values'];
     $errors = $validation['errors'];
 
+    // Student accounts must be created/managed in Student Records so a linked student profile is maintained.
+    $requestedRole = (string) ($values['role'] ?? '');
+    if (!$isEdit && $requestedRole === 'student') {
+        $errors['role'] = 'Student accounts must be created in Student Records so the required student profile is created.';
+    }
+    if ($isEdit && $target !== null) {
+        $existingRole = (string) ($target['role'] ?? '');
+        if ($existingRole === 'student' || $requestedRole === 'student') {
+            if ($existingRole !== $requestedRole) {
+                $errors['role'] = 'Changing an account into or out of the student role is not allowed in User Accounts. Use Student Records for student account operations.';
+            } elseif ($existingRole === 'student') {
+                // Keep student-role edits in Student Records to avoid account/profile inconsistency.
+                $errors['role'] = 'Student accounts must be edited in Student Records.';
+            }
+        }
+    }
+
     if ($errors === []) {
         try {
             $pdo->beginTransaction();
@@ -343,8 +360,9 @@ adminLayoutStart($pageTitle, $activeAdminNav, $isEdit ? 'Update account informat
             </div>
 
             <div class="alert alert-light border mt-4 mb-3 small">
-                Student profile details (student number, program, year level, section) are maintained
-                in <a href="<?= e(adminUrl('students.php')) ?>">Student Records</a>.
+                Student accounts (including student profile details such as student number, program, year level, and section)
+                must be created and edited in <a href="<?= e(adminUrl('students.php')) ?>">Student Records</a>.
+                This page is for admin, teacher, and cashier account management.
                 Staff profile details are maintained in <a href="<?= e(adminUrl('staff.php')) ?>">Staff Records</a>.
             </div>
 
