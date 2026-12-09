@@ -128,6 +128,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (empty($errors) && $student !== null && $selectedAssessment !== null) {
+        // Unique internal payment reference (no sensitive gateway data). Stored in existing provider_reference.
+        $cashierReference = 'CSH-' . $selectedAssessmentId . '-' . gmdate('YmdHis') . '-' . strtoupper(bin2hex(random_bytes(3)));
         $result = PaymentService::recordCashierPayment($pdo, [
             'assessment_id' => $selectedAssessmentId,
             'actor_user_id' => (int) ($user['id'] ?? 0),
@@ -135,6 +137,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'amount' => $amountInput,
             'currency_code' => 'PHP',
             'payment_method' => $paymentMethod,
+            'provider_reference' => $cashierReference,
             'remarks' => $remarksInput !== '' ? $remarksInput : 'Cashier walk-in payment.',
         ]);
 
@@ -216,8 +219,16 @@ require __DIR__ . '/../includes/header.php';
                     <span class="info-item-value"><code><?= h((string) ($flash['payment']['provider_reference'] ?? ('PAY-' . ($flash['payment']['id'] ?? '')))) ?></code></span>
                 </div>
                 <div class="info-item">
+                    <span class="info-item-label">Payment Method</span>
+                    <span class="info-item-value"><?= h(ucfirst(str_replace('_', ' ', (string) ($flash['payment']['payment_method'] ?? 'N/A')))) ?></span>
+                </div>
+                <div class="info-item">
                     <span class="info-item-label">Amount</span>
                     <span class="info-item-value money">PHP <?= h(number_format((float) ($flash['payment']['amount'] ?? 0), 2)) ?></span>
+                </div>
+                <div class="info-item">
+                    <span class="info-item-label">Status</span>
+                    <span class="info-item-value"><span class="badge text-bg-success"><?= h(ucfirst((string) ($flash['payment']['status'] ?? 'confirmed'))) ?></span></span>
                 </div>
                 <div class="info-item">
                     <span class="info-item-label">Date</span>
@@ -293,7 +304,7 @@ require __DIR__ . '/../includes/header.php';
                 </div>
                 <div class="info-item">
                     <span class="info-item-label">Year / Section</span>
-                    <span class="info-item-value"><?= h((string) ($student['year_level'] ?? 'N/A')) ?> / <?= h((string) (($student['section'] ?? '') !== '' ? $student['section'] : 'N/A')) ?></span>
+                    <span class="info-item-value"><?php $yl=(int)($student['year_level'] ?? 0); $ylMap=[1=>'1st Year',2=>'2nd Year',3=>'3rd Year',4=>'4th Year']; echo h($ylMap[$yl] ?? (string)($student['year_level'] ?? 'N/A')); ?> / <?= h((string) (($student['section'] ?? '') !== '' ? $student['section'] : 'N/A')) ?></span>
                 </div>
             </div>
         </div>
@@ -337,12 +348,13 @@ require __DIR__ . '/../includes/header.php';
                         </div>
 
                         <div class="col-md-6">
-                            <label for="payment_method" class="form-label">Payment Method</label>
-                            <select class="form-select" id="payment_method" name="payment_method">
+                            <label for="payment_method" class="form-label">Payment Method <span class="text-danger">*</span></label>
+                            <select class="form-select" id="payment_method" name="payment_method" required>
                                 <?php foreach ($allowedMethods as $value => $label): ?>
                                     <option value="<?= h($value) ?>" <?= ($paymentMethod === $value) ? 'selected' : '' ?>><?= h($label) ?></option>
                                 <?php endforeach; ?>
                             </select>
+                            <div class="form-text">Select the actual payment method received.</div>
                         </div>
 
                         <div class="col-md-6">

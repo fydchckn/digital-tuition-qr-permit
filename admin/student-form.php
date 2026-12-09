@@ -73,12 +73,26 @@ if (isAdminPost()) {
         $isEdit ? $userId : null
     );
 
+    // Auto-generate student number on CREATE only; preserve existing on edit (never regenerated).
+    $postData = $_POST;
+    $GLOBALS['__dtp_auto_student_number'] = false;
+    if (!$isEdit) {
+        $postData['student_number'] = ''; // server generates unique number
+        $GLOBALS['__dtp_auto_student_number'] = true;
+    } elseif ($profile !== null) {
+        $postData['student_number'] = (string) $profile['student_number']; // immutable
+    }
+
     $profileValidation = validateStudentProfileData(
-        $_POST,
+        $postData,
         $pdo,
         $profile !== null ? (int) $profile['id'] : null,
         $profile !== null ? (int) $profile['program_id'] : null
     );
+    if (!$isEdit && ($profileValidation['values']['student_number'] ?? '') === '' && empty($profileValidation['errors']['student_number'])) {
+        $profileValidation['values']['student_number'] = generateUniqueStudentNumber($pdo);
+    }
+    $GLOBALS['__dtp_auto_student_number'] = false;
 
     $values = array_merge($profileValidation['values'], $accountValidation['values']);
     $values['role'] = 'student';
@@ -310,7 +324,15 @@ adminLayoutStart($pageTitle, $activeAdminNav, $isEdit ? 'Update the account and 
             <div class="row g-3">
                 <div class="col-md-6">
                     <label class="form-label" for="student_number">Student Number</label>
-                    <input class="<?= e(adminFieldClass($errors, 'student_number')) ?>" id="student_number" name="student_number" type="text" maxlength="30" required value="<?= e($values['student_number']) ?>">
+                    <?php if ($isEdit): ?>
+                        <input class="<?= e(adminFieldClass($errors, 'student_number', 'form-control bg-light')) ?>" id="student_number" type="text" maxlength="30" readonly value="<?= e($values['student_number']) ?>">
+                        <input type="hidden" name="student_number" value="<?= e($values['student_number']) ?>">
+                        <div class="form-text">Assigned automatically and cannot be changed.</div>
+                    <?php else: ?>
+                        <input class="form-control bg-light" id="student_number_display" type="text" maxlength="30" readonly value="<?= e($values['student_number'] !== '' ? $values['student_number'] : 'Auto-generate on save') ?>">
+                        <input type="hidden" name="student_number" value="">
+                        <div class="form-text">Generated/randomized automatically on save (unique). You do not need to type it.</div>
+                    <?php endif; ?>
                     <?= adminFieldError($errors, 'student_number') ?>
                 </div>
                 <div class="col-md-6">

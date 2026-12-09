@@ -76,14 +76,7 @@ function adminNavItems(): array
             'icon'        => 'bi-clipboard2-check',
             'group'       => 'Examinations',
         ],
-        [
-            'key'         => 'import',
-            'label'       => 'Student CSV Import',
-            'path'        => 'student-import.php',
-            'description' => 'Bulk import sample student records',
-            'icon'        => 'bi-cloud-arrow-up',
-            'group'       => 'System',
-        ],
+
         [
             'key'         => 'audit',
             'label'       => 'Audit Log',

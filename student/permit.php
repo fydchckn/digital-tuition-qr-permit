@@ -179,10 +179,11 @@ require __DIR__ . '/../includes/header.php';
             <div class="row g-4 align-items-center">
                 <div class="col-md-5">
                     <div class="qr-panel">
-                        <div id="qrcode"></div>
-                        <span class="verify-stamp">
+                        <div id="qrcode" aria-label="Exam permit QR code"></div>
+                        <div id="qrcodeError" class="alert alert-danger mt-3 mb-0 d-none" role="alert"></div>
+                        <span class="verify-stamp mt-2">
                             <i class="bi bi-shield-check" aria-hidden="true"></i>
-                            Shown once — save now
+                            Scan this QR at exam entry
                         </span>
                     </div>
                 </div>
@@ -190,17 +191,23 @@ require __DIR__ . '/../includes/header.php';
                     <div class="section-heading">
                         <div>
                             <h2>Your QR Code</h2>
-                            <p class="section-sub">Permit #<?= h((string) $generatedPermit['permit_number']) ?></p>
+                            <p class="section-sub">Present this code for verification.</p>
                         </div>
                     </div>
-                    <p class="text-secondary">Present this QR code to the proctor on exam day. Do not share this token. It will not be shown again after you leave this page.</p>
-                    <div class="mb-3">
-                        <span class="info-item-label">Raw token (save now)</span>
-                        <code id="rawTokenText" class="d-block text-break"><?= h($generatedToken) ?></code>
+                    <div class="info-grid mb-3">
+                        <div class="info-item">
+                            <span class="info-item-label">Permit Number</span>
+                            <span class="info-item-value"><strong><?= h((string) $generatedPermit['permit_number']) ?></strong></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-item-label">Permit Status</span>
+                            <span class="info-item-value"><?= h(ucfirst((string) ($generatedPermit['status'] ?? 'issued'))) ?></span>
+                        </div>
                     </div>
+                    <p class="text-secondary">Present this QR code to the proctor on exam day. The QR contains a secure verification token (not your permit number). The token is not shown as text.</p>
                     <p class="small text-danger mb-0">
                         <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
-                        Warning: regenerating a QR token invalidates the previous active token.
+                        If you regenerate the QR, the previous active QR token is invalidated.
                     </p>
                 </div>
             </div>
@@ -377,13 +384,44 @@ require __DIR__ . '/../includes/header.php';
                         </button>
                     </form>
                 <?php else: ?>
+                    <?php
+                        $permitWindowStart = null;
+                        $permitWindowEnd = null;
+                        $permitWindowOpen = true;
+                        $pw = $pdo->prepare(
+                            'SELECT ep.exam_start_date, ep.exam_end_date, ep.permit_validity_start_date, ep.permit_validity_end_date
+                             FROM assessments a
+                             INNER JOIN examination_periods ep ON ep.id = a.examination_period_id
+                             WHERE a.id = :id LIMIT 1'
+                        );
+                        $pw->execute(['id' => (int) $selected['id']]);
+                        $pwRow = $pw->fetch();
+                        if (is_array($pwRow)) {
+                            $permitWindowStart = trim((string) ($pwRow['permit_validity_start_date'] ?? $pwRow['exam_start_date'] ?? ''));
+                            $permitWindowEnd = trim((string) ($pwRow['permit_validity_end_date'] ?? $pwRow['exam_end_date'] ?? ''));
+                            $startTs = $permitWindowStart !== '' ? ($permitWindowStart . ' 00:00:00') : null;
+                            $endTs = $permitWindowEnd !== '' ? ($permitWindowEnd . ' 23:59:59') : null;
+                            $nowUtc = gmdate('Y-m-d H:i:s');
+                            $permitWindowOpen = ($startTs === null || $nowUtc >= $startTs) && ($endTs === null || $nowUtc <= $endTs);
+                        }
+                    ?>
                     <div class="alert alert-secondary app-alert" role="alert">
                         <i class="bi bi-qr-code app-alert-icon" aria-hidden="true"></i>
                         <span>
-                            No active QR token found for this issued permit. You can generate one now.
-                            The raw QR token will be shown only once.
+                            No active QR token found for this issued permit. You can generate your QR now.
+                            The QR token will be shown only once (save/screenshot it). The QR becomes scannable only during the permit validity window.
                         </span>
                     </div>
+                    <?php if (!$permitWindowOpen && $permitWindowStart !== ''): ?>
+                        <div class="alert alert-info app-alert" role="status">
+                            <i class="bi bi-info-circle-fill app-alert-icon" aria-hidden="true"></i>
+                            <span>
+                                <strong>Early QR generation is allowed.</strong>
+                                Your permit validity/scanning window starts on <strong><?= h($permitWindowStart) ?></strong><?php if ($permitWindowEnd !== ''): ?> and ends on <strong><?= h($permitWindowEnd) ?></strong><?php endif; ?>.
+                                You may generate your QR now, but it will be accepted by the scanner only once the validity window starts.
+                            </span>
+                        </div>
+                    <?php endif; ?>
                     <form method="post" action="<?= h(appUrl('student/permit.php?assessment_id=' . urlencode((string) $selected['id']))) ?>">
                         <input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>">
                         <input type="hidden" name="action" value="generate_qr">
@@ -405,9 +443,23 @@ require __DIR__ . '/../includes/header.php';
 <script>
 (function () {
     var el = document.getElementById('qrcode');
+    var err = document.getElementById('qrcodeError');
     var token = <?= json_encode($generatedToken) ?>;
-    if (el && token && window.QRCode) {
-        new QRCode(el, { text: token, width: 220, height: 220 });
+    function showErr(msg) {
+        if (err) { err.textContent = msg; err.classList.remove('d-none'); }
+        if (el) { el.innerHTML = ''; }
+    }
+    if (!el) { return; }
+    if (!token) { showErr('Unable to generate QR code: missing secure token. Please go back and click “Generate QR Token” again.'); return; }
+    if (!window.QRCode) { showErr('Unable to display the QR code because the QR library could not load. Check your internet connection, then regenerate the QR token.'); return; }
+    try {
+        el.innerHTML = '';
+        new QRCode(el, { text: token, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+        if (!el.querySelector('img') && !el.querySelector('canvas')) {
+            showErr('The QR code could not be rendered. Please regenerate the QR token.');
+        }
+    } catch (e) {
+        showErr('The QR code could not be rendered. Please regenerate the QR token.');
     }
 })();
 </script>

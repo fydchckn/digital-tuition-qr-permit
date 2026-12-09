@@ -119,7 +119,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Search student accounts and maint
             <div class="col-md-3 d-flex gap-2">
                 <button class="btn btn-primary flex-fill" type="submit">Filter</button>
                 <a class="btn btn-outline-secondary" href="<?= e(adminUrl('students.php')) ?>">Clear</a>
-                <a class="btn btn-outline-primary" href="<?= e(adminUrl('student-import.php')) ?>">Import</a>
+
             </div>
         </form>
     </div>

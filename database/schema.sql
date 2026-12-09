@@ -194,7 +194,7 @@ CREATE TABLE fee_schedules (
     CONSTRAINT chk_fee_schedules_amount
         CHECK (amount >= 0),
     CONSTRAINT chk_fee_schedules_year_level
-        CHECK (year_level IS NULL OR (year_level >= 1 AND year_level <= 6))
+        CHECK (year_level IS NULL OR (year_level >= 1 AND year_level <= 4))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------

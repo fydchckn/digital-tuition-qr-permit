@@ -164,7 +164,7 @@ require __DIR__ . '/../includes/header.php';
             </div>
             <div class="info-item">
                 <span class="info-item-label">Year Level</span>
-                <span class="info-item-value"><?= h((string) ($profile['year_level'] ?? '')) ?></span>
+                <span class="info-item-value"><?php $yl=(int)($profile['year_level'] ?? 0); $ylMap=[1=>'1st Year',2=>'2nd Year',3=>'3rd Year',4=>'4th Year']; echo h($ylMap[$yl] ?? (string)($profile['year_level'] ?? '')); ?></span>
             </div>
             <div class="info-item">
                 <span class="info-item-label">Section</span>

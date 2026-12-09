@@ -10,7 +10,7 @@ declare(strict_types=1);
  * ------------------------------------------------------------------
  */
 
-const ADMIN_YEAR_LEVELS = [1, 2, 3, 4, 5, 6];
+const ADMIN_YEAR_LEVELS = [1, 2, 3, 4];
 
 /**
  * Build a URL inside the admin module.
@@ -521,6 +521,25 @@ function programOptions(PDO $pdo): array
 }
 
 /**
+ * Generate a unique student number for a new student record.
+ * Format: STU-YYYY-XXXXX (fits varchar(30)). Generated once at creation and
+ * never regenerated on view/edit.
+ */
+function generateUniqueStudentNumber(PDO $pdo): string
+{
+    $year = gmdate('Y');
+    for ($i = 0; $i < 20; $i++) {
+        $candidate = substr('STU-' . $year . '-' . strtoupper(bin2hex(random_bytes(3))), 0, 30);
+        $stmt = $pdo->prepare('SELECT id FROM student_profiles WHERE student_number = :n LIMIT 1');
+        $stmt->execute(['n' => $candidate]);
+        if ($stmt->fetchColumn() === false) {
+            return $candidate;
+        }
+    }
+    return substr('STU-' . $year . '-' . strtoupper(bin2hex(random_bytes(5))), 0, 30);
+}
+
+/**
  * Distinct sections already used by student profiles.
  *
  * @return string[]
@@ -559,6 +578,10 @@ function validateStudentProfileData(
 
     $errors = [];
 
+    // Auto-generate on create when blank; existing numbers are preserved on edit.
+    if ($values['student_number'] === '' && !empty($GLOBALS['__dtp_auto_student_number'])) {
+        $values['student_number'] = generateUniqueStudentNumber($pdo);
+    }
     if ($values['student_number'] === '') {
         $errors['student_number'] = 'Student number is required.';
     } elseif (!preg_match('/^[A-Za-z0-9-]{3,30}$/', $values['student_number'])) {
@@ -582,7 +605,7 @@ function validateStudentProfileData(
     }
 
     if (!in_array($values['year_level'], yearLevelOptions(), true)) {
-        $errors['year_level'] = 'Select a valid year level.';
+        $errors['year_level'] = 'Select a valid year level (1st to 4th year only).';
     }
 
     if (strlen($values['section']) > 50) {

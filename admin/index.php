@@ -124,15 +124,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage user accounts, academic re
             </span>
         </a>
     </div>
-    <div class="col-md-6 col-xl-4">
-        <a class="quick-tile" href="<?= e(adminUrl('student-import.php')) ?>">
-            <span class="quick-tile-icon" aria-hidden="true"><i class="bi bi-cloud-arrow-up-fill"></i></span>
-            <span>
-                <span class="quick-tile-title">Student CSV Import</span>
-                <span class="quick-tile-sub d-block">Bulk import validated records</span>
-            </span>
-        </a>
-    </div>
+
 </div>
 
 <div class="card shadow-sm table-card">

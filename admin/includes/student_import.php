@@ -237,7 +237,7 @@ function studentImportValidateRow(
     }
 
     if (!in_array($values['year_level'], yearLevelOptions(), true)) {
-        $errors[] = 'Year level must be 1-6.';
+        $errors[] = 'Year level must be between 1 and 4 (1st-4th year).';
     }
 
     if (strlen($values['section']) > 50) {

@@ -38,10 +38,8 @@ class QRService
                 $pdo->rollBack();
                 return self::fail((string) $window['message']);
             }
-            if ($window['start'] !== null && $nowUtc < $window['start']) {
-                $pdo->rollBack();
-                return self::fail('Permit validity window has not started.');
-            }
+            // Allow early QR generation before the validity window starts so students can prepare.
+            // Scanning remains blocked until the validity window opens (see validateAndRecordScan()).
             if ($validUntil === null || $validUntil < $nowUtc) {
                 $pdo->rollBack();
                 return self::fail('Permit is expired or has no valid_until.');
