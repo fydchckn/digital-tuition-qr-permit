@@ -7,7 +7,12 @@ declare(strict_types=1);
  * Creates ready-to-use local test accounts for all system roles.
  *
  * Usage (PowerShell / CMD / XAMPP shell):
- *   C:\xampp\php\php.exe database/create_test_accounts.php
+ *   C:\xampp\php\php.exe database\create_test_accounts.php
+ *
+ * One-time repair for an EXISTING local DB (resets ONLY these 4 test
+ * accounts' passwords to test123 and ensures they are active; no other
+ * users touched, no IDs/roles/names/emails/profiles changed):
+ *   C:\xampp\php\php.exe database\create_test_accounts.php --repair-passwords
  *
  * Default test password: test123
  * Optional override (same terminal session only):
@@ -17,8 +22,11 @@ declare(strict_types=1);
  * Notes:
  * - CLI only (refuses browser access).
  * - Passwords are hashed with password_hash() before storage.
- * - Safe to run multiple times: existing accounts/passwords/profiles
- *   are NOT overwritten; only missing accounts/profiles are created.
+ * - Safe to run multiple times. Default mode NEVER overwrites existing
+ *   accounts/passwords/profiles; it only creates missing ones.
+ * - --repair-passwords is EXPLICIT and only affects admin_test, student_test,
+ *   teacher_test, cashier_test (password_hash + status=active). It does NOT
+ *   change IDs/roles/names/emails/profiles and does NOT touch any other user.
  * - For LOCAL TESTING ONLY. Do not use on production data.
  * ------------------------------------------------------------------
  */
@@ -26,6 +34,17 @@ declare(strict_types=1);
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
     exit;
+}
+
+$argvList = isset($argv) && is_array($argv) ? $argv : [];
+$repairPasswords = in_array('--repair-passwords', $argvList, true);
+$unknownArgs = array_values(array_filter($argvList, static function ($arg, $i): bool {
+    return $i > 0 && !in_array($arg, ['--repair-passwords'], true);
+}, ARRAY_FILTER_USE_BOTH));
+if ($unknownArgs !== []) {
+    fwrite(STDERR, "Unknown argument(s): " . implode(', ', $unknownArgs) . "\n");
+    fwrite(STDERR, "Usage: php database/create_test_accounts.php [--repair-passwords]\n");
+    exit(1);
 }
 
 $configFile = __DIR__ . '/../config/database.php';
@@ -114,6 +133,9 @@ try {
         'INSERT INTO users (full_name, username, email, password_hash, role, status)
          VALUES (:full_name, :username, :email, :password_hash, :role, :status)'
     );
+    $repairUser = $pdo->prepare(
+        'UPDATE users SET password_hash = :password_hash, status = :status WHERE id = :id'
+    );
 
     $hasStudentProfiles = (function () use ($pdo): bool {
         $stmt = $pdo->prepare("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'student_profiles'");
@@ -157,8 +179,7 @@ try {
                     'description' => 'Auto-created by database/create_test_accounts.php for local testing. Safe to remove if unused.',
                 ]);
                 $activeProgramId = (int) $pdo->lastInsertId();
-                echo "CREATED PROGRAM: TEST-PROG (id={$activeProgramId}) for local testing
-";
+                echo "CREATED PROGRAM: TEST-PROG (id={$activeProgramId}) for local testing\n";
             }
         }
     }
@@ -179,6 +200,7 @@ try {
 
     $createdUsers = 0;
     $existingUsers = 0;
+    $repairedUsers = 0;
     $createdProfiles = 0;
     $skippedProfiles = 0;
     $warnings = [];
@@ -193,8 +215,24 @@ try {
         if ($existing !== false) {
             $userId = (int) $existing['id'];
             $existingUsers++;
-            echo "EXISTS (no changes): {$account['username']} ({$existing['role']}, id={$userId}) - password NOT changed\n";
-            $warnings[] = "{$account['username']} already existed; password left unchanged (script never overwrites existing passwords). On a fresh DB this sets password 'test123'.";
+            if ($repairPasswords && (string) $existing['username'] === (string) $account['username']) {
+                // EXPLICITLY REQUESTED repair mode only: reset password + ensure active for THIS test account.
+                // Does not change id/role/name/email and does not touch any other user.
+                $repairUser->execute([
+                    'password_hash' => password_hash($testPassword, PASSWORD_DEFAULT),
+                    'status'        => 'active',
+                    'id'            => $userId,
+                ]);
+                $repairedUsers++;
+                echo "REPAIRED (password reset, status=active): {$account['username']} (role={$existing['role']}, id={$userId})\n";
+            } else {
+                echo "EXISTS (no changes): {$account['username']} ({$existing['role']}, id={$userId}) - password NOT changed\n";
+                if ($repairPasswords && (string) $existing['username'] !== (string) $account['username']) {
+                    $warnings[] = "{$account['username']} matched by email but username differs; skipped password repair for safety.";
+                } else {
+                    $warnings[] = "{$account['username']} already existed; password left unchanged (script never overwrites existing passwords). Run with --repair-passwords to reset ONLY these 4 test accounts to test123.";
+                }
+            }
             if ((string) $existing['role'] !== (string) $account['role']) {
                 $warnings[] = "Role mismatch for {$account['username']}: expected {$account['role']}, found {$existing['role']} (left unchanged).";
             }
@@ -285,7 +323,8 @@ try {
     $pdo->commit();
 
     echo "\n=== Test accounts ready (local testing only) ===\n";
-    echo "Users created: {$createdUsers}, existing unchanged: {$existingUsers}\n";
+    echo "Mode: " . ($repairPasswords ? 'REPAIR PASSWORDS (explicitly requested)' : 'create-missing only (no overwrite)') . "\n";
+    echo "Users created: {$createdUsers}, existing checked: {$existingUsers}, repaired: {$repairedUsers}\n";
     echo "Profiles created: {$createdProfiles}, existing unchanged: {$skippedProfiles}\n";
     echo "Password used: " . (($envPassword === false || trim((string) $envPassword) === '') ? 'default test123' : 'TEST_ACCOUNT_PASSWORD env var') . "\n";
     echo "Login with username or email.\n";
