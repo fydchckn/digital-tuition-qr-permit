@@ -30,94 +30,126 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage user accounts, academic re
 ?>
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3">
-        <div class="card shadow-sm h-100 summary-card">
-            <div class="card-body">
-                <p class="text-muted small mb-1">Active Users</p>
-                <p class="display-6 fw-semibold mb-0"><?= e((string) $counts['active_users']) ?></p>
+        <div class="card shadow-sm stat-card">
+            <span class="stat-icon is-primary" aria-hidden="true"><i class="bi bi-person-check-fill"></i></span>
+            <div>
+                <p class="stat-label">Active Users</p>
+                <p class="stat-value"><?= e((string) $counts['active_users']) ?></p>
+                <p class="stat-meta">Accounts with active access</p>
             </div>
         </div>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="card shadow-sm h-100 summary-card">
-            <div class="card-body">
-                <p class="text-muted small mb-1">Student Accounts</p>
-                <p class="display-6 fw-semibold mb-0"><?= e((string) $counts['students']) ?></p>
+        <div class="card shadow-sm stat-card">
+            <span class="stat-icon is-info" aria-hidden="true"><i class="bi bi-mortarboard-fill"></i></span>
+            <div>
+                <p class="stat-label">Student Accounts</p>
+                <p class="stat-value"><?= e((string) $counts['students']) ?></p>
+                <p class="stat-meta">Registered student records</p>
             </div>
         </div>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="card shadow-sm h-100 summary-card">
-            <div class="card-body">
-                <p class="text-muted small mb-1">Staff Accounts</p>
-                <p class="display-6 fw-semibold mb-0"><?= e((string) $counts['staff']) ?></p>
-                <p class="small text-muted mb-0">Admin, teacher, cashier</p>
+        <div class="card shadow-sm stat-card">
+            <span class="stat-icon is-accent" aria-hidden="true"><i class="bi bi-person-badge-fill"></i></span>
+            <div>
+                <p class="stat-label">Staff Accounts</p>
+                <p class="stat-value"><?= e((string) $counts['staff']) ?></p>
+                <p class="stat-meta">Admin, teacher, and cashier</p>
             </div>
         </div>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="card shadow-sm h-100 summary-card">
-            <div class="card-body">
-                <p class="text-muted small mb-1">Active Programs</p>
-                <p class="display-6 fw-semibold mb-0"><?= e((string) $counts['active_programs']) ?></p>
+        <div class="card shadow-sm stat-card">
+            <span class="stat-icon is-neutral" aria-hidden="true"><i class="bi bi-diagram-3-fill"></i></span>
+            <div>
+                <p class="stat-label">Active Programs</p>
+                <p class="stat-value"><?= e((string) $counts['active_programs']) ?></p>
+                <p class="stat-meta">Available academic programs</p>
             </div>
         </div>
+    </div>
+</div>
+
+<div class="section-heading">
+    <div>
+        <h2>Quick Actions</h2>
+        <p class="section-sub">Jump straight into the tasks you use most.</p>
     </div>
 </div>
 
 <div class="row g-3 mb-4">
     <div class="col-md-6 col-xl-4">
-        <div class="card shadow-sm h-100">
-            <div class="card-body">
-                <h2 class="h5">User Accounts</h2>
-                <p class="text-muted small">Create accounts, assign roles, and activate or deactivate access.</p>
-                <a class="btn btn-primary btn-sm" href="<?= e(adminUrl('users.php')) ?>">Manage Users</a>
-            </div>
-        </div>
+        <a class="quick-tile" href="<?= e(adminUrl('users.php')) ?>">
+            <span class="quick-tile-icon" aria-hidden="true"><i class="bi bi-people-fill"></i></span>
+            <span>
+                <span class="quick-tile-title">User Accounts</span>
+                <span class="quick-tile-sub d-block">Create accounts and assign roles</span>
+            </span>
+        </a>
     </div>
     <div class="col-md-6 col-xl-4">
-        <div class="card shadow-sm h-100">
-            <div class="card-body">
-                <h2 class="h5">Student Records</h2>
-                <p class="text-muted small">Maintain student profiles, program assignments, year levels, and sections.</p>
-                <a class="btn btn-primary btn-sm" href="<?= e(adminUrl('students.php')) ?>">Manage Students</a>
-            </div>
-        </div>
+        <a class="quick-tile" href="<?= e(adminUrl('students.php')) ?>">
+            <span class="quick-tile-icon" aria-hidden="true"><i class="bi bi-mortarboard-fill"></i></span>
+            <span>
+                <span class="quick-tile-title">Student Records</span>
+                <span class="quick-tile-sub d-block">Profiles, programs, sections</span>
+            </span>
+        </a>
     </div>
     <div class="col-md-6 col-xl-4">
-        <div class="card shadow-sm h-100">
-            <div class="card-body">
-                <h2 class="h5">Staff Records</h2>
-                <p class="text-muted small">Maintain teacher, cashier, and administrator staff profiles.</p>
-                <a class="btn btn-primary btn-sm" href="<?= e(adminUrl('staff.php')) ?>">Manage Staff</a>
-            </div>
-        </div>
+        <a class="quick-tile" href="<?= e(adminUrl('staff.php')) ?>">
+            <span class="quick-tile-icon" aria-hidden="true"><i class="bi bi-person-badge-fill"></i></span>
+            <span>
+                <span class="quick-tile-title">Staff Records</span>
+                <span class="quick-tile-sub d-block">Teacher, cashier, admin profiles</span>
+            </span>
+        </a>
     </div>
     <div class="col-md-6 col-xl-4">
-        <div class="card shadow-sm h-100">
-            <div class="card-body">
-                <h2 class="h5">Programs & Sections</h2>
-                <p class="text-muted small">Manage academic programs and review year-level/section usage.</p>
-                <a class="btn btn-primary btn-sm" href="<?= e(adminUrl('programs.php')) ?>">Manage Academic Records</a>
-            </div>
-        </div>
+        <a class="quick-tile" href="<?= e(adminUrl('programs.php')) ?>">
+            <span class="quick-tile-icon" aria-hidden="true"><i class="bi bi-diagram-3-fill"></i></span>
+            <span>
+                <span class="quick-tile-title">Programs &amp; Sections</span>
+                <span class="quick-tile-sub d-block">Academic programs and year levels</span>
+            </span>
+        </a>
     </div>
     <div class="col-md-6 col-xl-4">
-        <div class="card shadow-sm h-100">
-            <div class="card-body">
-                <h2 class="h5">CSV Student Import</h2>
-                <p class="text-muted small">Upload a sample CSV, preview validation results, then import valid rows.</p>
-                <a class="btn btn-outline-primary btn-sm" href="<?= e(adminUrl('student-import.php')) ?>">Open Import Tool</a>
-            </div>
-        </div>
+        <a class="quick-tile" href="<?= e(adminUrl('assessments.php')) ?>">
+            <span class="quick-tile-icon" aria-hidden="true"><i class="bi bi-clipboard2-check-fill"></i></span>
+            <span>
+                <span class="quick-tile-title">Generate Assessments</span>
+                <span class="quick-tile-sub d-block">Preview and create exam fees</span>
+            </span>
+        </a>
+    </div>
+    <div class="col-md-6 col-xl-4">
+        <a class="quick-tile" href="<?= e(adminUrl('student-import.php')) ?>">
+            <span class="quick-tile-icon" aria-hidden="true"><i class="bi bi-cloud-arrow-up-fill"></i></span>
+            <span>
+                <span class="quick-tile-title">Student CSV Import</span>
+                <span class="quick-tile-sub d-block">Bulk import validated records</span>
+            </span>
+        </a>
     </div>
 </div>
 
-<div class="card shadow-sm">
+<div class="card shadow-sm table-card">
     <div class="card-header bg-white">
-        <h2 class="h5 mb-0">Recent Admin Activity</h2>
+        <div class="section-heading mb-0">
+            <div>
+                <h2>Recent Admin Activity</h2>
+                <p class="section-sub">The latest actions recorded in the audit log.</p>
+            </div>
+            <a class="btn btn-sm btn-outline-secondary" href="<?= e(adminUrl('audit.php')) ?>">
+                <i class="bi bi-shield-check" aria-hidden="true"></i>
+                <span class="d-none d-sm-inline">View audit log</span>
+            </a>
+        </div>
     </div>
     <div class="table-responsive">
-        <table class="table table-sm align-middle mb-0">
+        <table class="table table-hover align-middle mb-0">
             <thead>
                 <tr>
                     <th scope="col">Time (UTC)</th>
@@ -132,8 +164,8 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage user accounts, academic re
                 <?php else: ?>
                     <?php foreach ($recentAudit as $row): ?>
                         <tr>
-                            <td class="small"><?= e(adminDateTime((string) $row['created_at'])) ?></td>
-                            <td><?= e((string) ($row['actor_name'] ?? 'System/Unknown')) ?></td>
+                            <td class="small text-muted"><?= e(adminDateTime((string) $row['created_at'])) ?></td>
+                            <td class="fw-semibold"><?= e((string) ($row['actor_name'] ?? 'System/Unknown')) ?></td>
                             <td><code><?= e((string) $row['action']) ?></code></td>
                             <td class="small text-muted">
                                 <?= e((string) ($row['entity_type'] ?? '—')) ?>

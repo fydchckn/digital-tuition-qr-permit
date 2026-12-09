@@ -123,46 +123,77 @@ if ($profile !== null && $selectedAssessmentId > 0) {
 
 require __DIR__ . '/../includes/header.php';
 ?>
-<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+<div class="page-heading">
     <div>
-        <h1 class="h3 mb-1">Student Checkout</h1>
-        <p class="text-secondary mb-0">Submit a payment for your own assessment. Online checkout payments remain pending until confirmed by an authorized process.</p>
+        <h1 class="page-heading-title">Student Checkout</h1>
+        <p class="page-heading-subtitle">Submit a payment for your own assessment. Online checkout payments remain pending until confirmed by an authorized process.</p>
     </div>
-    <div>
-        <a class="btn btn-outline-secondary" href="<?= h(appUrl('student/index.php')) ?>">Back to Dashboard</a>
-    </div>
+    <a class="btn btn-outline-secondary" href="<?= h(appUrl('student/index.php')) ?>">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        Back to Dashboard
+    </a>
 </div>
 
 <?php if ($profile === null): ?>
-    <div class="alert alert-warning">No student profile is linked to this account yet. Please contact the administrator.</div>
+    <div class="alert alert-warning app-alert" role="alert">
+        <i class="bi bi-exclamation-triangle-fill app-alert-icon" aria-hidden="true"></i>
+        <span>No student profile is linked to this account yet. Please contact the administrator.</span>
+    </div>
     <?php require __DIR__ . '/../includes/footer.php'; ?>
     <?php exit; ?>
 <?php endif; ?>
 
 <?php foreach ($errors as $error): ?>
-    <div class="alert alert-danger"><?= h($error) ?></div>
+    <div class="alert alert-danger app-alert" role="alert">
+        <i class="bi bi-exclamation-octagon-fill app-alert-icon" aria-hidden="true"></i>
+        <span><?= h($error) ?></span>
+    </div>
 <?php endforeach; ?>
 
 <?php if ($success !== null): ?>
-    <div class="alert alert-success">
-        <?= h($success) ?>
-        <?php if (is_array($createdPayment)): ?>
-            <div class="mt-2 small">
-                <div><strong>Reference:</strong> <?= h((string) ($createdPayment['provider_reference'] ?? '')) ?></div>
-                <div><strong>Amount:</strong> PHP <?= h(studentFormatMoney((string) ($createdPayment['amount'] ?? '0'))) ?></div>
-                <div><strong>Status:</strong> <?= h(studentPaymentStatusLabel((string) ($createdPayment['status'] ?? 'pending'))) ?></div>
-            </div>
-        <?php endif; ?>
+    <div class="alert alert-success app-alert" role="alert">
+        <i class="bi bi-check-circle-fill app-alert-icon" aria-hidden="true"></i>
+        <span><?= h($success) ?></span>
     </div>
+    <?php if (is_array($createdPayment)): ?>
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <div class="info-grid">
+                    <div class="info-item">
+                        <span class="info-item-label">Reference</span>
+                        <span class="info-item-value"><code><?= h((string) ($createdPayment['provider_reference'] ?? '')) ?></code></span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-item-label">Amount</span>
+                        <span class="info-item-value money">PHP <?= h(studentFormatMoney((string) ($createdPayment['amount'] ?? '0'))) ?></span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-item-label">Status</span>
+                        <span class="info-item-value">
+                            <span class="badge text-bg-warning"><?= h(studentPaymentStatusLabel((string) ($createdPayment['status'] ?? 'pending'))) ?></span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    <?php endif; ?>
 <?php endif; ?>
 
 <div class="row g-4">
     <div class="col-lg-7">
-        <div class="card shadow-sm">
+        <div class="card shadow-sm h-100">
             <div class="card-body">
-                <h2 class="h5 mb-3">Payment Form</h2>
+                <div class="section-heading">
+                    <div>
+                        <h2>Payment Form</h2>
+                        <p class="section-sub">Choose an assessment, method, and amount.</p>
+                    </div>
+                </div>
                 <?php if (empty($assessments)): ?>
-                    <p class="text-secondary mb-0">No assessments available.</p>
+                    <p class="app-empty-state mb-0">
+                        <i class="bi bi-inbox" aria-hidden="true"></i>
+                        No assessments available.
+                    </p>
                 <?php else: ?>
                     <form method="post" action="<?= h(appUrl('student/checkout.php')) ?>">
                         <input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>">
@@ -205,10 +236,13 @@ require __DIR__ . '/../includes/header.php';
 
                         <div class="mb-3">
                             <label for="remarks" class="form-label">Remarks (optional)</label>
-                            <input type="text" class="form-control" id="remarks" name="remarks" maxlength="255" value="<?= h($remarksInput) ?>">
+                            <input type="text" class="form-control" id="remarks" name="remarks" maxlength="255" value="<?= h($remarksInput) ?>" placeholder="Optional note for this payment">
                         </div>
 
-                        <button type="submit" class="btn btn-primary">Submit Payment (Pending)</button>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-send" aria-hidden="true"></i>
+                            Submit Payment (Pending)
+                        </button>
                     </form>
                 <?php endif; ?>
             </div>
@@ -218,34 +252,55 @@ require __DIR__ . '/../includes/header.php';
     <div class="col-lg-5">
         <div class="card shadow-sm">
             <div class="card-body">
-                <h2 class="h5 mb-3">Selected Assessment</h2>
+                <div class="section-heading">
+                    <div>
+                        <h2>Selected Assessment</h2>
+                        <p class="section-sub">Details of the assessment being paid.</p>
+                    </div>
+                </div>
                 <?php if ($selectedAssessment === null): ?>
-                    <p class="text-secondary mb-0">Select an assessment to see details.</p>
+                    <p class="app-empty-state mb-0">
+                        <i class="bi bi-info-circle" aria-hidden="true"></i>
+                        Select an assessment to see details.
+                    </p>
                 <?php else: ?>
                     <?php
                         $due = (string) $selectedAssessment['amount_due'];
                         $paid = number_format((float) $selectedAssessment['confirmed_paid'], 2, '.', '');
                         $balance = max(((float) $due - (float) $paid), 0);
                     ?>
-                    <dl class="row mb-0">
-                        <dt class="col-6">Period</dt>
-                        <dd class="col-6"><?= h((string) $selectedAssessment['period_name']) ?></dd>
-                        <dt class="col-6">School Year / Sem</dt>
-                        <dd class="col-6"><?= h((string) $selectedAssessment['school_year']) ?> / <?= h((string) $selectedAssessment['semester']) ?></dd>
-                        <dt class="col-6">Fee</dt>
-                        <dd class="col-6">PHP <?= h(studentFormatMoney($due)) ?></dd>
-                        <dt class="col-6">Confirmed Paid</dt>
-                        <dd class="col-6">PHP <?= h(studentFormatMoney($paid)) ?></dd>
-                        <dt class="col-6">Remaining Balance</dt>
-                        <dd class="col-6">PHP <?= h(studentFormatMoney((string) $balance)) ?></dd>
-                        <dt class="col-6">Assessment Status</dt>
-                        <dd class="col-6"><?= h(studentAssessmentStatusLabel((string) $selectedAssessment['status'])) ?></dd>
-                    </dl>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <span class="info-item-label">Period</span>
+                            <span class="info-item-value"><?= h((string) $selectedAssessment['period_name']) ?></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-item-label">School Year / Sem</span>
+                            <span class="info-item-value"><?= h((string) $selectedAssessment['school_year']) ?> / <?= h((string) $selectedAssessment['semester']) ?></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-item-label">Fee</span>
+                            <span class="info-item-value money">PHP <?= h(studentFormatMoney($due)) ?></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-item-label">Confirmed Paid</span>
+                            <span class="info-item-value money">PHP <?= h(studentFormatMoney($paid)) ?></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-item-label">Remaining Balance</span>
+                            <span class="info-item-value money">PHP <?= h(studentFormatMoney((string) $balance)) ?></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-item-label">Assessment Status</span>
+                            <span class="info-item-value"><?= h(studentAssessmentStatusLabel((string) $selectedAssessment['status'])) ?></span>
+                        </div>
+                    </div>
                 <?php endif; ?>
             </div>
         </div>
-        <div class="alert alert-info mt-3 mb-0">
-            <strong>Note:</strong> This checkout creates a <strong>pending</strong> payment record only. It is not confirmed by a browser redirect. Confirmation requires an authorized verification process.
+        <div class="alert alert-info app-alert mt-3 mb-0" role="alert">
+            <i class="bi bi-info-circle-fill app-alert-icon" aria-hidden="true"></i>
+            <span><strong>Note:</strong> This checkout creates a <strong>pending</strong> payment record only. It is not confirmed by a browser redirect. Confirmation requires an authorized verification process.</span>
         </div>
     </div>
 </div>

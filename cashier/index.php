@@ -172,125 +172,196 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 require __DIR__ . '/../includes/header.php';
 ?>
-<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+<div class="page-heading">
     <div>
-        <h1 class="h3 mb-1">Cashier Payment</h1>
-        <p class="text-secondary mb-0">Record walk-in student payments using existing backend services.</p>
+        <h1 class="page-heading-title">Cashier Payment</h1>
+        <p class="page-heading-subtitle">Record walk-in student payments using the existing backend services.</p>
     </div>
 </div>
 
 <?php foreach ($errors as $err): ?>
-    <div class="alert alert-danger"><?= h($err) ?></div>
+    <div class="alert alert-danger app-alert" role="alert">
+        <i class="bi bi-exclamation-octagon-fill app-alert-icon" aria-hidden="true"></i>
+        <span><?= h($err) ?></span>
+    </div>
 <?php endforeach; ?>
 
 <?php if (is_array($flash) && !empty($flash['ok'])): ?>
-    <div class="alert alert-success">
-        <strong><?= h((string) ($flash['message'] ?? 'Payment recorded.')) ?></strong>
+    <div class="alert alert-success app-alert" role="alert">
+        <i class="bi bi-check-circle-fill app-alert-icon" aria-hidden="true"></i>
+        <span><strong><?= h((string) ($flash['message'] ?? 'Payment recorded.')) ?></strong> A receipt has been issued and a permit was issued if the student is eligible.</span>
     </div>
     <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white">
+            <div class="section-heading mb-0">
+                <div>
+                    <h2>Receipt / Payment Result</h2>
+                    <p class="section-sub">Summary of the payment you just recorded.</p>
+                </div>
+                <span class="badge rounded-pill text-bg-success">Recorded</span>
+            </div>
+        </div>
         <div class="card-body">
-            <h2 class="h5 mb-3">Receipt / Payment Result</h2>
-            <dl class="row mb-0">
-                <dt class="col-sm-4">Student</dt>
-                <dd class="col-sm-8"><?= h((string) ($flash['student_name'] ?? '')) ?> (<?= h((string) ($flash['student_number'] ?? '')) ?>)</dd>
-                <dt class="col-sm-4">Receipt No.</dt>
-                <dd class="col-sm-8"><?= h((string) ($flash['receipt']['receipt_number'] ?? 'N/A')) ?></dd>
-                <dt class="col-sm-4">Payment Reference</dt>
-                <dd class="col-sm-8"><?= h((string) ($flash['payment']['provider_reference'] ?? ('PAY-' . ($flash['payment']['id'] ?? '')))) ?></dd>
-                <dt class="col-sm-4">Amount</dt>
-                <dd class="col-sm-8">PHP <?= h(number_format((float) ($flash['payment']['amount'] ?? 0), 2)) ?></dd>
-                <dt class="col-sm-4">Date</dt>
-                <dd class="col-sm-8"><?= h((string) ($flash['payment']['paid_at'] ?? $flash['payment']['created_at'] ?? '')) ?></dd>
-                <dt class="col-sm-4">Permit Status</dt>
-                <dd class="col-sm-8">
-                    <?php if (!empty($flash['permit']['permit_number'])): ?>
-                        <?= h((string) ($flash['permit_message'] ?? 'Permit issued.')) ?> (<?= h((string) $flash['permit']['permit_number']) ?>)
-                    <?php else: ?>
-                        <?= h((string) ($flash['permit_message'] ?? $flash['eligibility']['message'] ?? 'Not eligible yet.')) ?>
-                    <?php endif; ?>
-                </dd>
-            </dl>
+            <div class="info-grid">
+                <div class="info-item">
+                    <span class="info-item-label">Student</span>
+                    <span class="info-item-value"><?= h((string) ($flash['student_name'] ?? '')) ?> (<?= h((string) ($flash['student_number'] ?? '')) ?>)</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-item-label">Receipt No.</span>
+                    <span class="info-item-value"><?= h((string) ($flash['receipt']['receipt_number'] ?? 'N/A')) ?></span>
+                </div>
+                <div class="info-item">
+                    <span class="info-item-label">Payment Reference</span>
+                    <span class="info-item-value"><code><?= h((string) ($flash['payment']['provider_reference'] ?? ('PAY-' . ($flash['payment']['id'] ?? '')))) ?></code></span>
+                </div>
+                <div class="info-item">
+                    <span class="info-item-label">Amount</span>
+                    <span class="info-item-value money">PHP <?= h(number_format((float) ($flash['payment']['amount'] ?? 0), 2)) ?></span>
+                </div>
+                <div class="info-item">
+                    <span class="info-item-label">Date</span>
+                    <span class="info-item-value"><?= h((string) ($flash['payment']['paid_at'] ?? $flash['payment']['created_at'] ?? '')) ?></span>
+                </div>
+                <div class="info-item">
+                    <span class="info-item-label">Permit Status</span>
+                    <span class="info-item-value">
+                        <?php if (!empty($flash['permit']['permit_number'])): ?>
+                            <?= h((string) ($flash['permit_message'] ?? 'Permit issued.')) ?> (<?= h((string) $flash['permit']['permit_number']) ?>)
+                        <?php else: ?>
+                            <?= h((string) ($flash['permit_message'] ?? $flash['eligibility']['message'] ?? 'Not eligible yet.')) ?>
+                        <?php endif; ?>
+                    </span>
+                </div>
+            </div>
         </div>
     </div>
 <?php endif; ?>
 
 <div class="card shadow-sm mb-4">
     <div class="card-body">
-        <h2 class="h5 mb-3">Find Student</h2>
+        <div class="section-heading">
+            <div>
+                <h2>Find Student</h2>
+                <p class="section-sub">Enter a student number to load their assessments.</p>
+            </div>
+        </div>
         <form method="get" action="<?= h(appUrl('cashier/index.php')) ?>" class="row g-2 align-items-end">
             <div class="col-md-8">
                 <label for="student_number" class="form-label">Student Number</label>
-                <input type="text" class="form-control" id="student_number" name="student_number" value="<?= h($studentNumber) ?>" required>
+                <input type="text" class="form-control" id="student_number" name="student_number" value="<?= h($studentNumber) ?>" autocomplete="off" required>
             </div>
             <div class="col-md-4">
-                <button type="submit" class="btn btn-outline-primary w-100">Search</button>
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    Search
+                </button>
             </div>
         </form>
     </div>
 </div>
 
 <?php if ($studentNumber !== '' && $student === null): ?>
-    <div class="alert alert-warning">No student found for that student number.</div>
+    <div class="alert alert-warning app-alert" role="alert">
+        <i class="bi bi-exclamation-triangle-fill app-alert-icon" aria-hidden="true"></i>
+        <span>No student found for that student number.</span>
+    </div>
 <?php endif; ?>
 
 <?php if ($student !== null): ?>
-    <div class="card shadow-sm mb-4">
+    <div class="card shadow-sm info-card mb-4">
         <div class="card-body">
-            <h2 class="h5 mb-3">Student</h2>
-            <p class="mb-1"><strong>Name:</strong> <?= h((string) $student['full_name']) ?></p>
-            <p class="mb-1"><strong>Student No.:</strong> <?= h((string) $student['student_number']) ?></p>
-            <p class="mb-0"><strong>Program:</strong> <?= h((string) ($student['program_code'] ?? $student['program_name'] ?? 'N/A')) ?></p>
+            <div class="section-heading">
+                <div>
+                    <h2>Student</h2>
+                    <p class="section-sub">Verify the student details before recording a payment.</p>
+                </div>
+                <span class="badge rounded-pill text-bg-light"><?= h((string) ($student['user_status'] ?? 'active')) ?></span>
+            </div>
+            <div class="info-grid">
+                <div class="info-item">
+                    <span class="info-item-label">Name</span>
+                    <span class="info-item-value"><?= h((string) $student['full_name']) ?></span>
+                </div>
+                <div class="info-item">
+                    <span class="info-item-label">Student No.</span>
+                    <span class="info-item-value"><?= h((string) $student['student_number']) ?></span>
+                </div>
+                <div class="info-item">
+                    <span class="info-item-label">Program</span>
+                    <span class="info-item-value"><?= h((string) ($student['program_code'] ?? $student['program_name'] ?? 'N/A')) ?></span>
+                </div>
+                <div class="info-item">
+                    <span class="info-item-label">Year / Section</span>
+                    <span class="info-item-value"><?= h((string) ($student['year_level'] ?? 'N/A')) ?> / <?= h((string) (($student['section'] ?? '') !== '' ? $student['section'] : 'N/A')) ?></span>
+                </div>
+            </div>
         </div>
     </div>
 
     <div class="card shadow-sm">
         <div class="card-body">
-            <h2 class="h5 mb-3">Record Payment</h2>
+            <div class="section-heading">
+                <div>
+                    <h2>Record Payment</h2>
+                    <p class="section-sub">Payments recorded here are confirmed immediately.</p>
+                </div>
+            </div>
             <?php if (empty($assessments)): ?>
-                <p class="text-secondary mb-0">No assessments found for this student.</p>
+                <p class="app-empty-state mb-0">
+                    <i class="bi bi-inbox" aria-hidden="true"></i>
+                    No assessments found for this student.
+                </p>
             <?php else: ?>
                 <form method="post" action="<?= h(appUrl('cashier/index.php')) ?>">
                     <input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>">
                     <input type="hidden" name="student_number" value="<?= h((string) $student['student_number']) ?>">
 
-                    <div class="mb-3">
-                        <label for="assessment_id" class="form-label">Assessment</label>
-                        <select class="form-select" id="assessment_id" name="assessment_id" required>
-                            <option value="">Select assessment</option>
-                            <?php foreach ($assessments as $a): ?>
-                                <?php
-                                    $due = (string) $a['amount_due'];
-                                    $paid = number_format((float) $a['confirmed_paid'], 2, '.', '');
-                                    $balance = max(((float) $due - (float) $paid), 0);
-                                    $label = $a['period_name'] . ' (' . $a['school_year'] . '/' . $a['semester'] . ') - Balance PHP ' . number_format($balance, 2);
-                                ?>
-                                <option value="<?= h((string) $a['id']) ?>" <?= ((int) $a['id'] === $selectedAssessmentId) ? 'selected' : '' ?>>
-                                    <?= h($label) ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label for="assessment_id" class="form-label">Assessment</label>
+                            <select class="form-select" id="assessment_id" name="assessment_id" required>
+                                <option value="">Select assessment</option>
+                                <?php foreach ($assessments as $a): ?>
+                                    <?php
+                                        $due = (string) $a['amount_due'];
+                                        $paid = number_format((float) $a['confirmed_paid'], 2, '.', '');
+                                        $balance = max(((float) $due - (float) $paid), 0);
+                                        $label = $a['period_name'] . ' (' . $a['school_year'] . '/' . $a['semester'] . ') - Balance PHP ' . number_format($balance, 2);
+                                    ?>
+                                    <option value="<?= h((string) $a['id']) ?>" <?= ((int) $a['id'] === $selectedAssessmentId) ? 'selected' : '' ?>>
+                                        <?= h($label) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
 
-                    <div class="mb-3">
-                        <label for="payment_method" class="form-label">Payment Method</label>
-                        <select class="form-select" id="payment_method" name="payment_method">
-                            <?php foreach ($allowedMethods as $value => $label): ?>
-                                <option value="<?= h($value) ?>" <?= ($paymentMethod === $value) ? 'selected' : '' ?>><?= h($label) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
+                        <div class="col-md-6">
+                            <label for="payment_method" class="form-label">Payment Method</label>
+                            <select class="form-select" id="payment_method" name="payment_method">
+                                <?php foreach ($allowedMethods as $value => $label): ?>
+                                    <option value="<?= h($value) ?>" <?= ($paymentMethod === $value) ? 'selected' : '' ?>><?= h($label) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
 
-                    <div class="mb-3">
-                        <label for="amount" class="form-label">Amount (PHP)</label>
-                        <input type="text" class="form-control" id="amount" name="amount" value="<?= h($amountInput) ?>" inputmode="decimal" required>
-                    </div>
+                        <div class="col-md-6">
+                            <label for="amount" class="form-label">Amount (PHP)</label>
+                            <input type="text" class="form-control" id="amount" name="amount" value="<?= h($amountInput) ?>" inputmode="decimal" placeholder="0.00" required>
+                        </div>
 
-                    <div class="mb-3">
-                        <label for="remarks" class="form-label">Remarks (optional)</label>
-                        <input type="text" class="form-control" id="remarks" name="remarks" value="<?= h($remarksInput) ?>" maxlength="255">
-                    </div>
+                        <div class="col-12">
+                            <label for="remarks" class="form-label">Remarks (optional)</label>
+                            <input type="text" class="form-control" id="remarks" name="remarks" value="<?= h($remarksInput) ?>" maxlength="255" placeholder="e.g. Walk-in payment at cashier window">
+                        </div>
 
-                    <button type="submit" class="btn btn-primary">Record Confirmed Payment</button>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                                Record Confirmed Payment
+                            </button>
+                        </div>
+                    </div>
                 </form>
             <?php endif; ?>
         </div>

@@ -510,7 +510,7 @@ payments, QR generation, scanning, notifications, or reports.
 
 | File | Purpose |
 |---|---|
-| `admin/index.php` | Dashboard with active-user, student, staff, and program counts |
+| `admin/index.php` | Dashboard with stat cards, quick actions, and recent audit activity |
 | `admin/users.php` | User list, search, role/status filters, activate/deactivate |
 | `admin/user-form.php` | Create/edit any user account and assign its role |
 | `admin/students.php` | Student list, search, program/status filters, activate/deactivate |

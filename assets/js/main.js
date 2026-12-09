@@ -6,26 +6,104 @@
 document.addEventListener('DOMContentLoaded', function () {
     'use strict';
 
+    setCurrentYear();
+    initPasswordToggles();
+    initAdminSidebar();
+    initAutoDismissAlerts();
+});
+
+function setCurrentYear() {
     var yearElement = document.getElementById('current-year');
 
     if (yearElement) {
         yearElement.textContent = new Date().getFullYear();
     }
+}
 
-    initPasswordToggles();
-});
+/* ------------------------------------------------------------------
+   Responsive admin sidebar
+   ------------------------------------------------------------------ */
+function initAdminSidebar() {
+    var body = document.body;
+    var toggle = document.querySelector('[data-sidebar-toggle]');
+    var closeTargets = document.querySelectorAll('[data-sidebar-close]');
 
-/**
- * Add a show/hide toggle button to every password input.
- * Works with Bootstrap validation by using an input-group with has-validation.
- */
+    if (!toggle && closeTargets.length === 0) {
+        return;
+    }
+
+    function setOpen(open) {
+        body.classList.toggle('admin-sidebar-open', open);
+
+        if (toggle) {
+            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+    }
+
+    if (toggle) {
+        toggle.addEventListener('click', function () {
+            setOpen(!body.classList.contains('admin-sidebar-open'));
+        });
+    }
+
+    closeTargets.forEach(function (target) {
+        target.addEventListener('click', function () {
+            setOpen(false);
+        });
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') {
+            setOpen(false);
+        }
+    });
+
+    window.addEventListener('resize', function () {
+        if (window.innerWidth >= 992) {
+            setOpen(false);
+        }
+    });
+
+    var navLinks = document.querySelectorAll('.admin-nav-link');
+    navLinks.forEach(function (link) {
+        link.addEventListener('click', function () {
+            if (window.innerWidth < 992) {
+                setOpen(false);
+            }
+        });
+    });
+}
+
+/* ------------------------------------------------------------------
+   Gently dismiss success/info flashes so the page stays tidy.
+   Danger and warning messages stay until the user closes them.
+   ------------------------------------------------------------------ */
+function initAutoDismissAlerts() {
+    var alerts = document.querySelectorAll('.app-alert.alert-success, .app-alert.alert-info');
+
+    alerts.forEach(function (alert) {
+        window.setTimeout(function () {
+            if (!alert.isConnected || !window.bootstrap) {
+                return;
+            }
+
+            var instance = window.bootstrap.Alert.getOrCreateInstance(alert);
+            instance.close();
+        }, 7000);
+    });
+}
+
+/* ------------------------------------------------------------------
+   Add a show/hide toggle button to every password input.
+   Works with Bootstrap validation by using an input-group with has-validation.
+   ------------------------------------------------------------------ */
 function initPasswordToggles() {
     var inputs = document.querySelectorAll('input[type="password"]');
 
     for (var i = 0; i < inputs.length; i++) {
         var input = inputs[i];
 
-        if (input.dataset.passwordToggleReady === 'true') {
+        if (input.dataset.passwordToggleReady === 'true' || input.hidden) {
             continue;
         }
 

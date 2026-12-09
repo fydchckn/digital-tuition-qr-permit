@@ -51,61 +51,91 @@ $verdictMessages = [
 
 require __DIR__ . '/../includes/header.php';
 ?>
-<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+<div class="page-heading">
     <div>
-        <h1 class="h3 mb-1">Teacher QR Scanner</h1>
-        <p class="text-secondary mb-0">Scan a student permit QR code. Validation is performed on the server.</p>
+        <h1 class="page-heading-title">Teacher QR Scanner</h1>
+        <p class="page-heading-subtitle">Scan a student permit QR code. Validation is performed on the server.</p>
     </div>
-    <div>
-        <a class="btn btn-outline-secondary" href="<?= h(appUrl('teacher/index.php')) ?>">Back</a>
-    </div>
+    <a class="btn btn-outline-secondary" href="<?= h(appUrl('teacher/index.php')) ?>">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        Back
+    </a>
 </div>
 
 <?php foreach ($errors as $err): ?>
-    <div class="alert alert-danger"><?= h($err) ?></div>
+    <div class="alert alert-danger app-alert" role="alert">
+        <i class="bi bi-exclamation-octagon-fill app-alert-icon" aria-hidden="true"></i>
+        <span><?= h($err) ?></span>
+    </div>
 <?php endforeach; ?>
 
 <?php if (is_array($scanResult)): ?>
     <?php
         $verdict = (string) ($scanResult['verdict'] ?? 'NOT_FOUND');
         $ok = ($verdict === 'VALID');
-        $alertClass = $ok ? 'success' : (($verdict === 'ALREADY_USED' || $verdict === 'EXPIRED' || $verdict === 'REVOKED') ? 'warning' : 'danger');
-        $headline = $ok ? 'VALID - Entry Allowed' : $verdict . ' - Entry Not Allowed';
+        $warning = in_array($verdict, ['ALREADY_USED', 'EXPIRED', 'REVOKED'], true);
+        $verdictClass = $ok ? 'is-valid' : ($warning ? 'is-warning' : 'is-invalid');
+        $verdictIcon = $ok ? 'bi-check-circle-fill' : ($warning ? 'bi-exclamation-triangle-fill' : 'bi-x-octagon-fill');
+        $headline = $ok ? 'VALID — Entry Allowed' : $verdict . ' — Entry Not Allowed';
         $message = (string) ($scanResult['message'] ?? ($verdictMessages[$verdict] ?? 'Scan result unavailable.'));
     ?>
-    <div class="alert alert-<?= h($alertClass) ?>">
-        <h2 class="h5 mb-2"><?= h($headline) ?></h2>
-        <p class="mb-1"><?= h($message) ?></p>
-        <p class="small mb-0">Scanned at (UTC): <?= h((string) ($scanResult['scanned_at'] ?? gmdate('Y-m-d H:i:s'))) ?></p>
-        <?php if (!$ok): ?>
-            <p class="small mb-0 mt-1"><strong>Result:</strong> Only a VALID scan is treated as successful entry.</p>
-        <?php endif; ?>
+    <div class="scan-verdict <?= h($verdictClass) ?> mb-4" role="status">
+        <span class="scan-verdict-icon" aria-hidden="true"><i class="bi <?= h($verdictIcon) ?>"></i></span>
+        <div>
+            <h2 class="h5 mb-2"><?= h($headline) ?></h2>
+            <p class="mb-1"><?= h($message) ?></p>
+            <p class="small mb-0">Scanned at (UTC): <?= h((string) ($scanResult['scanned_at'] ?? gmdate('Y-m-d H:i:s'))) ?></p>
+            <?php if (!$ok): ?>
+                <p class="small mb-0 mt-1"><strong>Result:</strong> Only a VALID scan is treated as successful entry.</p>
+            <?php endif; ?>
+        </div>
     </div>
 <?php endif; ?>
 
 <div class="row g-4">
     <div class="col-lg-6">
-        <div class="card shadow-sm">
+        <div class="card shadow-sm h-100">
             <div class="card-body">
-                <h2 class="h5 mb-3">Camera Scan</h2>
-                <div id="qr-reader" style="width:100%; max-width:420px;"></div>
-                <p class="small text-secondary mt-2 mb-0" id="cameraStatus">Camera scanner will load if the library is available. If not, use manual input.</p>
+                <div class="section-heading">
+                    <div>
+                        <h2>Camera Scan</h2>
+                        <p class="section-sub">Point the camera at the student's permit QR code.</p>
+                    </div>
+                </div>
+                <div class="scanner-frame">
+                    <div id="qr-reader"></div>
+                </div>
+                <p class="small text-secondary mt-3 mb-0" id="cameraStatus">Camera scanner will load if the library is available. If not, use manual input.</p>
             </div>
         </div>
     </div>
-    <div class="col-lg-6">
-        <div class="card shadow-sm">
+    <div class="col-lg-6" id="manual-entry">
+        <div class="card shadow-sm h-100">
             <div class="card-body">
-                <h2 class="h5 mb-3">Manual Token Input / Submit</h2>
+                <div class="section-heading">
+                    <div>
+                        <h2>Manual Token Entry</h2>
+                        <p class="section-sub">Paste or type a QR token to validate it.</p>
+                    </div>
+                </div>
                 <form method="post" action="<?= h(appUrl('teacher/scanner.php')) ?>" id="scanForm">
                     <input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>">
                     <div class="mb-3">
                         <label for="qr_token" class="form-label">QR Token</label>
                         <input type="text" class="form-control" id="qr_token" name="qr_token" value="<?= h($tokenInput) ?>" autocomplete="off" required>
-                        <div class="form-text">Camera scan fills this field automatically. You can also paste/type the token.</div>
+                        <div class="form-text">Camera scan fills this field automatically. You can also paste or type the token.</div>
                     </div>
-                    <button type="submit" class="btn btn-primary">Validate QR</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-shield-check" aria-hidden="true"></i>
+                        Validate QR
+                    </button>
                 </form>
+                <hr class="my-4">
+                <ul class="step-list mb-0">
+                    <li>Each token can only be used once; reuse is flagged as <strong>ALREADY_USED</strong>.</li>
+                    <li>Unpaid or partially paid assessments are rejected.</li>
+                    <li>Every scan attempt is logged for audit purposes.</li>
+                </ul>
             </div>
         </div>
     </div>

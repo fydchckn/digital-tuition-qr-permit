@@ -140,132 +140,216 @@ if ($profile !== null && $selectedAssessmentId > 0) {
 
 require __DIR__ . '/../includes/header.php';
 ?>
-<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+<div class="page-heading">
     <div>
-        <h1 class="h3 mb-1">My Exam Permit</h1>
-        <p class="text-secondary mb-0">View your permit status and QR code for issued permits.</p>
+        <h1 class="page-heading-title">My Exam Permit</h1>
+        <p class="page-heading-subtitle">View your permit status and QR code for issued permits.</p>
     </div>
-    <div>
-        <a class="btn btn-outline-secondary" href="<?= h(appUrl('student/index.php')) ?>">Back to Dashboard</a>
-    </div>
+    <a class="btn btn-outline-secondary" href="<?= h(appUrl('student/index.php')) ?>">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        Back to Dashboard
+    </a>
 </div>
 
 <?php if ($profile === null): ?>
-    <div class="alert alert-warning">No student profile is linked to this account yet. Please contact the administrator.</div>
+    <div class="alert alert-warning app-alert" role="alert">
+        <i class="bi bi-exclamation-triangle-fill app-alert-icon" aria-hidden="true"></i>
+        <span>No student profile is linked to this account yet. Please contact the administrator.</span>
+    </div>
     <?php require __DIR__ . '/../includes/footer.php'; ?>
     <?php exit; ?>
 <?php endif; ?>
 
 <?php foreach ($errors as $err): ?>
-    <div class="alert alert-danger"><?= h($err) ?></div>
+    <div class="alert alert-danger app-alert" role="alert">
+        <i class="bi bi-exclamation-octagon-fill app-alert-icon" aria-hidden="true"></i>
+        <span><?= h($err) ?></span>
+    </div>
 <?php endforeach; ?>
 <?php foreach ($messages as $msg): ?>
-    <div class="alert alert-success"><?= h($msg) ?></div>
+    <div class="alert alert-success app-alert" role="alert">
+        <i class="bi bi-check-circle-fill app-alert-icon" aria-hidden="true"></i>
+        <span><?= h($msg) ?></span>
+    </div>
 <?php endforeach; ?>
 
 <?php if ($generatedToken !== null && $generatedPermit !== null): ?>
-    <div class="card shadow-sm mb-4 border-success">
+    <div class="card shadow-sm mb-4">
         <div class="card-body">
-            <h2 class="h5">Your QR Code (shown once)</h2>
-            <p class="text-secondary small mb-2">Permit #<?= h((string) $generatedPermit['permit_number']) ?>. Do not share this token. It will not be shown again after you leave this page.</p>
-            <div id="qrcode" class="mb-3"></div>
-            <div class="mb-2"><strong>Raw token (save now):</strong> <code id="rawTokenText"><?= h($generatedToken) ?></code></div>
-            <p class="small text-danger mb-0">Warning: regenerating a QR token invalidates the previous active token.</p>
+            <div class="row g-4 align-items-center">
+                <div class="col-md-5">
+                    <div class="qr-panel">
+                        <div id="qrcode"></div>
+                        <span class="verify-stamp">
+                            <i class="bi bi-shield-check" aria-hidden="true"></i>
+                            Shown once — save now
+                        </span>
+                    </div>
+                </div>
+                <div class="col-md-7">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Your QR Code</h2>
+                            <p class="section-sub">Permit #<?= h((string) $generatedPermit['permit_number']) ?></p>
+                        </div>
+                    </div>
+                    <p class="text-secondary">Present this QR code to the proctor on exam day. Do not share this token. It will not be shown again after you leave this page.</p>
+                    <div class="mb-3">
+                        <span class="info-item-label">Raw token (save now)</span>
+                        <code id="rawTokenText" class="d-block text-break"><?= h($generatedToken) ?></code>
+                    </div>
+                    <p class="small text-danger mb-0">
+                        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                        Warning: regenerating a QR token invalidates the previous active token.
+                    </p>
+                </div>
+            </div>
         </div>
     </div>
 <?php endif; ?>
 
-<div class="card shadow-sm mb-4">
-    <div class="card-body">
-        <h2 class="h5 mb-3">Assessments / Permit Status</h2>
-        <?php if (empty($assessments)): ?>
-            <p class="text-secondary mb-0">No assessments found.</p>
-        <?php else: ?>
-            <div class="table-responsive">
-                <table class="table table-sm align-middle">
-                    <thead>
-                        <tr>
-                            <th>Period</th>
-                            <th>Exam Date</th>
-                            <th>Assessment</th>
-                            <th>Permit</th>
-                            <th>Action</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                    <?php foreach ($assessments as $a): ?>
-                        <tr>
-                            <td><?= h((string) $a['period_name']) ?><br><small class="text-secondary"><?= h((string) $a['school_year']) ?> / <?= h((string) $a['semester']) ?></small></td>
-                            <td><?= h((string) $a['exam_start_date']) ?></td>
-                            <td><?= h(studentAssessmentStatusLabel((string) $a['assessment_status'])) ?></td>
-                            <td>
-                                <?php if (!empty($a['permit_id'])): ?>
-                                    <?= h(ucfirst((string) $a['permit_status'])) ?> (<?= h((string) $a['permit_number']) ?>)
-                                <?php else: ?>
-                                    <span class="text-secondary">No permit issued</span>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <a class="btn btn-sm btn-outline-primary" href="<?= h(appUrl('student/permit.php?assessment_id=' . urlencode((string) $a['id']))) ?>">View</a>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                    </tbody>
-                </table>
+<div class="card shadow-sm table-card mb-4">
+    <div class="card-header bg-white">
+        <div class="section-heading mb-0">
+            <div>
+                <h2>Assessments / Permit Status</h2>
+                <p class="section-sub">An overview of permits tied to each assessment.</p>
             </div>
-        <?php endif; ?>
+            <span class="badge rounded-pill text-bg-light"><?= e((string) count($assessments)) ?> record(s)</span>
+        </div>
     </div>
+    <?php if (empty($assessments)): ?>
+        <div class="card-body">
+            <p class="app-empty-state mb-0">
+                <i class="bi bi-inbox" aria-hidden="true"></i>
+                No assessments found.
+            </p>
+        </div>
+    <?php else: ?>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Period</th>
+                        <th>Exam Date</th>
+                        <th>Assessment</th>
+                        <th>Permit</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($assessments as $a): ?>
+                    <tr>
+                        <td>
+                            <span class="fw-semibold"><?= h((string) $a['period_name']) ?></span><br>
+                            <small class="text-secondary"><?= h((string) $a['school_year']) ?> / <?= h((string) $a['semester']) ?></small>
+                        </td>
+                        <td><?= h((string) $a['exam_start_date']) ?></td>
+                        <td><?= h(studentAssessmentStatusLabel((string) $a['assessment_status'])) ?></td>
+                        <td>
+                            <?php if (!empty($a['permit_id'])): ?>
+                                <span class="badge text-bg-success"><?= h(ucfirst((string) $a['permit_status'])) ?></span>
+                                <br><small class="text-secondary"><?= h((string) $a['permit_number']) ?></small>
+                            <?php else: ?>
+                                <span class="text-secondary">No permit issued</span>
+                            <?php endif; ?>
+                        </td>
+                        <td>
+                            <a class="btn btn-sm btn-outline-primary" href="<?= h(appUrl('student/permit.php?assessment_id=' . urlencode((string) $a['id']))) ?>">View</a>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
 </div>
 
 <?php if ($selected !== null): ?>
-    <div class="card shadow-sm">
+    <div class="card shadow-sm permit-card">
         <div class="card-body">
-            <h2 class="h5 mb-3">Permit Details</h2>
-            <dl class="row">
-                <dt class="col-sm-4">Examination Period</dt>
-                <dd class="col-sm-8"><?= h((string) $selected['period_name']) ?> (<?= h((string) $selected['school_year']) ?> / <?= h((string) $selected['semester']) ?>)</dd>
-                <dt class="col-sm-4">Exam Date</dt>
-                <dd class="col-sm-8"><?= h((string) $selected['exam_start_date']) ?> to <?= h((string) $selected['exam_end_date']) ?></dd>
-                <dt class="col-sm-4">Assessment Status</dt>
-                <dd class="col-sm-8"><?= h(studentAssessmentStatusLabel((string) $selected['assessment_status'])) ?></dd>
-                <dt class="col-sm-4">Permit Status</dt>
-                <dd class="col-sm-8">
-                    <?php if (!empty($selected['permit_id'])): ?>
-                        <?= h(ucfirst((string) $selected['permit_status'])) ?> (<?= h((string) $selected['permit_number']) ?>)
-                    <?php else: ?>
-                        No permit issued
-                    <?php endif; ?>
-                </dd>
-            </dl>
+            <div class="section-heading">
+                <div>
+                    <h2>Permit Details</h2>
+                    <p class="section-sub">Validity, eligibility, and QR generation for this assessment.</p>
+                </div>
+                <?php if (!empty($selected['permit_id'])): ?>
+                    <span class="badge rounded-pill text-bg-success"><?= h((string) $selected['permit_number']) ?></span>
+                <?php endif; ?>
+            </div>
+
+            <div class="info-grid mb-3">
+                <div class="info-item">
+                    <span class="info-item-label">Examination Period</span>
+                    <span class="info-item-value"><?= h((string) $selected['period_name']) ?></span>
+                </div>
+                <div class="info-item">
+                    <span class="info-item-label">School Year / Sem</span>
+                    <span class="info-item-value"><?= h((string) $selected['school_year']) ?> / <?= h((string) $selected['semester']) ?></span>
+                </div>
+                <div class="info-item">
+                    <span class="info-item-label">Exam Date</span>
+                    <span class="info-item-value"><?= h((string) $selected['exam_start_date']) ?> to <?= h((string) $selected['exam_end_date']) ?></span>
+                </div>
+                <div class="info-item">
+                    <span class="info-item-label">Assessment Status</span>
+                    <span class="info-item-value"><?= h(studentAssessmentStatusLabel((string) $selected['assessment_status'])) ?></span>
+                </div>
+                <div class="info-item">
+                    <span class="info-item-label">Permit Status</span>
+                    <span class="info-item-value">
+                        <?php if (!empty($selected['permit_id'])): ?>
+                            <?= h(ucfirst((string) $selected['permit_status'])) ?>
+                        <?php else: ?>
+                            No permit issued
+                        <?php endif; ?>
+                    </span>
+                </div>
+            </div>
 
             <?php if (is_array($eligibility)): ?>
-                <div class="mb-3">
-                    <h3 class="h6">Eligibility</h3>
-                    <?php if (!empty($eligibility['eligible'])): ?>
-                        <div class="alert alert-success mb-0">Eligible for permit issuance.</div>
-                    <?php else: ?>
-                        <div class="alert alert-warning mb-2">Not eligible for permit issuance.</div>
-                        <ul class="mb-0">
-                            <?php foreach (($eligibility['reasons'] ?? []) as $reason): ?>
-                                <li><?= h((string) $reason) ?></li>
-                            <?php endforeach; ?>
-                        </ul>
-                    <?php endif; ?>
-                </div>
+                <?php if (!empty($eligibility['eligible'])): ?>
+                    <div class="scan-verdict is-valid mb-3" role="status">
+                        <span class="scan-verdict-icon" aria-hidden="true"><i class="bi bi-check-circle-fill"></i></span>
+                        <div>
+                            <strong>Eligible for permit issuance.</strong>
+                        </div>
+                    </div>
+                <?php else: ?>
+                    <div class="scan-verdict is-warning mb-3" role="status">
+                        <span class="scan-verdict-icon" aria-hidden="true"><i class="bi bi-exclamation-triangle-fill"></i></span>
+                        <div>
+                            <strong>Not eligible for permit issuance.</strong>
+                            <?php if (!empty($eligibility['reasons'])): ?>
+                                <ul class="mb-0 mt-2">
+                                    <?php foreach (($eligibility['reasons'] ?? []) as $reason): ?>
+                                        <li><?= h((string) $reason) ?></li>
+                                    <?php endforeach; ?>
+                                </ul>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                <?php endif; ?>
             <?php endif; ?>
 
             <?php if (empty($selected['permit_id'])): ?>
-                <div class="alert alert-info mb-0">
-                    No permit has been issued for this assessment yet.
-                    <?php if (($selected['assessment_status'] ?? '') === 'unpaid'): ?>
-                        You are currently unpaid.
-                    <?php elseif (($selected['assessment_status'] ?? '') === 'partial'): ?>
-                        You are partially paid.
-                    <?php endif; ?>
-                    Permits are issued by authorized staff only.
+                <div class="alert alert-info app-alert mb-0" role="alert">
+                    <i class="bi bi-info-circle-fill app-alert-icon" aria-hidden="true"></i>
+                    <span>
+                        No permit has been issued for this assessment yet.
+                        <?php if (($selected['assessment_status'] ?? '') === 'unpaid'): ?>
+                            You are currently unpaid.
+                        <?php elseif (($selected['assessment_status'] ?? '') === 'partial'): ?>
+                            You are partially paid.
+                        <?php endif; ?>
+                        Permits are issued by authorized staff only.
+                    </span>
                 </div>
             <?php elseif ((string) $selected['permit_status'] !== 'issued'): ?>
-                <div class="alert alert-warning mb-0">This permit is not active (status: <?= h((string) $selected['permit_status']) ?>). Please contact authorized staff.</div>
+                <div class="alert alert-warning app-alert mb-0" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill app-alert-icon" aria-hidden="true"></i>
+                    <span>This permit is not active (status: <?= h((string) $selected['permit_status']) ?>). Please contact authorized staff.</span>
+                </div>
             <?php else: ?>
                 <?php
                     $hasActiveToken = is_array($activeTokenRow)
@@ -274,9 +358,12 @@ require __DIR__ . '/../includes/header.php';
                         && (string) $activeTokenRow['expires_at'] > gmdate('Y-m-d H:i:s');
                 ?>
                 <?php if ($hasActiveToken): ?>
-                    <div class="alert alert-info">
-                        An active QR token exists for this permit (expires: <?= h((string) $activeTokenRow['expires_at']) ?> UTC).
-                        The raw QR token is shown only once at generation and cannot be retrieved again.
+                    <div class="alert alert-info app-alert" role="alert">
+                        <i class="bi bi-info-circle-fill app-alert-icon" aria-hidden="true"></i>
+                        <span>
+                            An active QR token exists for this permit (expires: <?= h((string) $activeTokenRow['expires_at']) ?> UTC).
+                            The raw QR token is shown only once at generation and cannot be retrieved again.
+                        </span>
                     </div>
                     <form method="post" action="<?= h(appUrl('student/permit.php?assessment_id=' . urlencode((string) $selected['id']))) ?>" onsubmit="return confirm('Regenerate QR token? This will invalidate the previous active token. Continue?');">
                         <input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>">
@@ -284,19 +371,28 @@ require __DIR__ . '/../includes/header.php';
                         <input type="hidden" name="permit_id" value="<?= h((string) $selected['permit_id']) ?>">
                         <input type="hidden" name="assessment_id" value="<?= h((string) $selected['id']) ?>">
                         <input type="hidden" name="regenerate" value="1">
-                        <button type="submit" class="btn btn-warning">Regenerate QR (Invalidates Previous)</button>
+                        <button type="submit" class="btn btn-warning">
+                            <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                            Regenerate QR (Invalidates Previous)
+                        </button>
                     </form>
                 <?php else: ?>
-                    <div class="alert alert-secondary">
-                        No active QR token found for this issued permit. You can generate one now.
-                        The raw QR token will be shown only once.
+                    <div class="alert alert-secondary app-alert" role="alert">
+                        <i class="bi bi-qr-code app-alert-icon" aria-hidden="true"></i>
+                        <span>
+                            No active QR token found for this issued permit. You can generate one now.
+                            The raw QR token will be shown only once.
+                        </span>
                     </div>
                     <form method="post" action="<?= h(appUrl('student/permit.php?assessment_id=' . urlencode((string) $selected['id']))) ?>">
                         <input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>">
                         <input type="hidden" name="action" value="generate_qr">
                         <input type="hidden" name="permit_id" value="<?= h((string) $selected['permit_id']) ?>">
                         <input type="hidden" name="assessment_id" value="<?= h((string) $selected['id']) ?>">
-                        <button type="submit" class="btn btn-primary">Generate QR Code</button>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-qr-code" aria-hidden="true"></i>
+                            Generate QR Code
+                        </button>
                     </form>
                 <?php endif; ?>
             <?php endif; ?>

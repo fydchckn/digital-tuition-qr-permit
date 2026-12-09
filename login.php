@@ -76,29 +76,72 @@ if ($errorMessage === '' && !is_file($configFile)) {
 }
 
 $pageTitle = 'Login';
+$bodyClass = 'auth-page';
 require __DIR__ . '/includes/header.php';
 ?>
-<div class="row justify-content-center">
-    <div class="col-md-8 col-lg-5">
-        <div class="auth-card shadow-sm">
-            <div class="auth-card-header">
-                <p class="text-uppercase small fw-semibold mb-2">Secure Access</p>
-                <h1 class="h3 mb-2">Sign in</h1>
-                <p class="text-secondary mb-0">
-                    Use your registered username or email address.
+<div class="auth-shell">
+    <div class="row g-0 auth-row">
+        <div class="col-lg-6">
+            <div class="auth-brand-panel h-100">
+                <a class="app-brand" href="<?= e(appUrl('index.php')) ?>">
+                    <span class="app-brand-mark" aria-hidden="true">
+                        <i class="bi bi-mortarboard-fill"></i>
+                    </span>
+                    <span class="app-brand-text">
+                        <span class="app-brand-title">Digital Tuition</span>
+                        <span class="app-brand-sub">QR Exam Permit System</span>
+                    </span>
+                </a>
+
+                <div>
+                    <h2 class="auth-panel-title">
+                        Your tuition records and exam permits, in one secure place.
+                    </h2>
+                    <p class="auth-panel-lead">
+                        Sign in to view assessments, settle balances, download receipts,
+                        and present a verified QR exam permit.
+                    </p>
+
+                    <ul class="auth-feature-list mt-4">
+                        <li>
+                            <i class="bi bi-shield-check" aria-hidden="true"></i>
+                            <span>Role-based access for students, cashiers, teachers, and administrators.</span>
+                        </li>
+                        <li>
+                            <i class="bi bi-receipt" aria-hidden="true"></i>
+                            <span>Official digital receipts for every confirmed payment.</span>
+                        </li>
+                        <li>
+                            <i class="bi bi-qr-code-scan" aria-hidden="true"></i>
+                            <span>One-time QR tokens for fast, reliable exam entry verification.</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <p class="auth-panel-footer mb-0">
+                    &copy; <span id="current-year">2026</span> Capstone Project Team.
+                    Built with native PHP, MySQL, and Bootstrap.
                 </p>
             </div>
+        </div>
 
-            <div class="auth-card-body">
+        <div class="col-lg-6">
+            <div class="auth-form-panel h-100">
+                <p class="auth-form-eyebrow">Secure Access</p>
+                <h1 class="auth-form-title">Sign in</h1>
+                <p class="auth-form-subtitle">Use your registered username or email address.</p>
+
                 <?php if ($infoMessage !== ''): ?>
-                    <div class="alert alert-success" role="status">
-                        <?= e($infoMessage) ?>
+                    <div class="alert alert-success d-flex align-items-start gap-2" role="status">
+                        <i class="bi bi-check-circle-fill mt-1" aria-hidden="true"></i>
+                        <span><?= e($infoMessage) ?></span>
                     </div>
                 <?php endif; ?>
 
                 <?php if ($errorMessage !== ''): ?>
-                    <div class="alert alert-danger" role="alert">
-                        <?= e($errorMessage) ?>
+                    <div class="alert alert-danger d-flex align-items-start gap-2" role="alert">
+                        <i class="bi bi-exclamation-octagon-fill mt-1" aria-hidden="true"></i>
+                        <span><?= e($errorMessage) ?></span>
                     </div>
                 <?php endif; ?>
 
@@ -121,6 +164,7 @@ require __DIR__ . '/includes/header.php';
                             value="<?= e($identifier) ?>"
                             maxlength="150"
                             autocomplete="username"
+                            placeholder="e.g. student_test or you@example.com"
                             required
                             autofocus
                         >
@@ -135,18 +179,30 @@ require __DIR__ . '/includes/header.php';
                             name="password"
                             maxlength="255"
                             autocomplete="current-password"
+                            placeholder="Enter your password"
                             required
                         >
                     </div>
 
                     <button type="submit" class="btn btn-primary w-100">
-                        Login
+                        <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
+                        Sign in
                     </button>
                 </form>
 
-                <p class="text-center text-muted small mt-4 mb-0">
-                    <a href="<?= e(appUrl('index.php')) ?>">Back to home</a>
-                </p>
+                <div class="auth-meta mt-4">
+                    <a href="<?= e(appUrl('index.php')) ?>">
+                        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                        Back to home
+                    </a>
+                    <span>Need access? Contact the administrator.</span>
+                </div>
+
+                <div class="auth-demo">
+                    <i class="bi bi-info-circle" aria-hidden="true"></i>
+                    Local demo accounts are documented in <strong>README.md</strong>.
+                    Use test accounts only during development.
+                </div>
             </div>
         </div>
     </div>
