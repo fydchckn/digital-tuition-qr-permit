@@ -17,13 +17,9 @@ require __DIR__ . '/../includes/header.php';
                 Welcome, <?= e($user['full_name'] ?? 'Teacher') ?>.
             </p>
             <p class="text-secondary mb-4">
-                This is a placeholder page for the Teacher / Proctor role. The QR
-                scanner will be added in a later task.
+                Scan and validate student exam permit QR codes.
             </p>
-            <div class="alert alert-info mb-0">
-                RBAC check passed. Only accounts with the <strong>teacher</strong>
-                role can open this page.
-            </div>
+            <a class="btn btn-primary" href="<?= e(appUrl('teacher/scanner.php')) ?>">Open QR Scanner</a>
         </div>
     </div>
 </section>
