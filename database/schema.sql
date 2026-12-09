@@ -420,6 +420,10 @@ CREATE TABLE student_credit_ledger (
     reference_note VARCHAR(255) NULL,
     created_by_user_id INT UNSIGNED NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    overpayment_guard BIGINT UNSIGNED GENERATED ALWAYS AS (CASE WHEN entry_type = 'overpayment_credit' THEN source_payment_id ELSE NULL END) VIRTUAL,
+    void_reversal_guard BIGINT UNSIGNED GENERATED ALWAYS AS (CASE WHEN entry_type = 'void_reversal' THEN source_payment_id ELSE NULL END) VIRTUAL,
+    credit_applied_guard BIGINT UNSIGNED GENERATED ALWAYS AS (CASE WHEN entry_type = 'credit_applied' THEN resulting_payment_id ELSE NULL END) VIRTUAL,
+    refund_guard BIGINT UNSIGNED GENERATED ALWAYS AS (CASE WHEN entry_type = 'refund_issued' THEN refund_request_id ELSE NULL END) VIRTUAL,
 
     PRIMARY KEY (id),
     KEY idx_credit_student_created (student_profile_id, created_at),
@@ -427,29 +431,34 @@ CREATE TABLE student_credit_ledger (
     KEY idx_credit_source_remaining (student_profile_id, source_payment_id, entry_type),
     KEY idx_credit_resulting_payment (resulting_payment_id),
     KEY idx_credit_target_assessment (target_assessment_id),
-    KEY idx_credit_refund_request (refund_request_id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    KEY idx_credit_refund_request (refund_request_id),
+    UNIQUE KEY uq_credit_overpayment_source (overpayment_guard),
+    UNIQUE KEY uq_credit_void_reversal_source (void_reversal_guard),
+    UNIQUE KEY uq_credit_allocation_result_source (credit_applied_guard, source_payment_id),
+    UNIQUE KEY uq_credit_refund_request (refund_guard),
 
-ALTER TABLE student_credit_ledger
-    ADD CONSTRAINT fk_credit_student FOREIGN KEY (student_profile_id) REFERENCES student_profiles (id) ON UPDATE CASCADE ON DELETE RESTRICT,
-    ADD CONSTRAINT fk_credit_source_payment FOREIGN KEY (source_payment_id) REFERENCES payments (id) ON UPDATE CASCADE ON DELETE RESTRICT,
-    ADD CONSTRAINT fk_credit_source_assessment FOREIGN KEY (source_assessment_id) REFERENCES assessments (id) ON UPDATE CASCADE ON DELETE RESTRICT,
-    ADD CONSTRAINT fk_credit_target_assessment FOREIGN KEY (target_assessment_id) REFERENCES assessments (id) ON UPDATE CASCADE ON DELETE RESTRICT,
-    ADD CONSTRAINT fk_credit_resulting_payment FOREIGN KEY (resulting_payment_id) REFERENCES payments (id) ON UPDATE CASCADE ON DELETE RESTRICT,
-    ADD CONSTRAINT fk_credit_refund_request FOREIGN KEY (refund_request_id) REFERENCES credit_refund_requests (id) ON UPDATE CASCADE ON DELETE RESTRICT,
-    ADD CONSTRAINT fk_credit_created_by FOREIGN KEY (created_by_user_id) REFERENCES users (id) ON UPDATE CASCADE ON DELETE SET NULL;
-
-ALTER TABLE student_credit_ledger
-    ADD COLUMN overpayment_guard BIGINT UNSIGNED GENERATED ALWAYS AS (CASE WHEN entry_type = 'overpayment_credit' THEN source_payment_id ELSE NULL END) VIRTUAL,
-    ADD COLUMN void_reversal_guard BIGINT UNSIGNED GENERATED ALWAYS AS (CASE WHEN entry_type = 'void_reversal' THEN source_payment_id ELSE NULL END) VIRTUAL,
-    ADD COLUMN credit_applied_guard BIGINT UNSIGNED GENERATED ALWAYS AS (CASE WHEN entry_type = 'credit_applied' THEN resulting_payment_id ELSE NULL END) VIRTUAL,
-    ADD COLUMN refund_guard BIGINT UNSIGNED GENERATED ALWAYS AS (CASE WHEN entry_type = 'refund_issued' THEN refund_request_id ELSE NULL END) VIRTUAL;
-
-ALTER TABLE student_credit_ledger
-    ADD UNIQUE KEY uq_credit_overpayment_source (overpayment_guard),
-    ADD UNIQUE KEY uq_credit_void_reversal_source (void_reversal_guard),
-    ADD UNIQUE KEY uq_credit_allocation_result_source (credit_applied_guard, source_payment_id),
-    ADD UNIQUE KEY uq_credit_refund_request (refund_guard);
+    CONSTRAINT fk_credit_student
+        FOREIGN KEY (student_profile_id) REFERENCES student_profiles (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_credit_source_payment
+        FOREIGN KEY (source_payment_id) REFERENCES payments (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_credit_source_assessment
+        FOREIGN KEY (source_assessment_id) REFERENCES assessments (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_credit_target_assessment
+        FOREIGN KEY (target_assessment_id) REFERENCES assessments (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_credit_resulting_payment
+        FOREIGN KEY (resulting_payment_id) REFERENCES payments (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_credit_refund_request
+        FOREIGN KEY (refund_request_id) REFERENCES credit_refund_requests (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_credit_created_by
+        FOREIGN KEY (created_by_user_id) REFERENCES users (id)
+        ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
 -- ---------------------------------------------------------------------
@@ -606,11 +615,81 @@ CREATE TABLE settings (
 -- =====================================================================
 -- DEFAULT SETTINGS
 -- =====================================================================
-INSERT INTO settings (setting_key, setting_value, description) VALUES
+INSERT IGNORE INTO settings (setting_key, setting_value, description) VALUES
     ('system_name', 'Digital Tuition Payment and QR Exam Permit System', 'Name shown in the system interface.'),
     ('currency_code', 'PHP', 'Currency used for assessments and payments.'),
     ('permit_requires_full_payment', '1', 'When 1, a permit may only be issued for a fully paid assessment.'),
     ('default_timezone', 'UTC', 'All timestamps are stored and processed in UTC.');
+
+-- =====================================================================
+-- DEFAULT LOCAL TEST DATA (safe seed)
+-- ---------------------------------------------------------------------
+-- Creates ready-to-use LOCAL TEST accounts on a fresh import so teammates
+-- can log in immediately (no extra script/command needed).
+--   admin_test   / test123  (admin)
+--   student_test / test123  (student)
+--   teacher_test / test123  (teacher)
+--   cashier_test / test123  (cashier)
+--
+-- Safety: inserts ONLY when the row does not already exist. Never updates
+-- or overwrites existing accounts, passwords, profiles, or programs.
+-- Passwords are bcrypt hashes generated with PHP password_hash(..., PASSWORD_DEFAULT).
+-- FOR LOCAL TESTING ONLY. Remove/disable these accounts before deployment.
+-- =====================================================================
+
+-- Test program (only if missing). Clearly labeled; never modifies existing programs.
+INSERT INTO programs (code, name, description, is_active)
+SELECT 'TEST-PROG', 'Test Program (Local)', 'Auto-created test program for local testing only. Safe to remove if unused.', 1
+WHERE NOT EXISTS (SELECT 1 FROM programs WHERE code = 'TEST-PROG');
+
+-- Test user accounts (only if missing; never overwrites existing users/passwords).
+INSERT INTO users (full_name, username, email, password_hash, role, status)
+SELECT 'Admin Test User', 'admin_test', 'admin.test@example.com',
+       '$2y$12$HgzIcNhd9l5VzTlmcMvAsuY501UzhUzKfMjGBzXJk42/QAqn5w/Mu',
+       'admin', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'admin_test' OR email = 'admin.test@example.com');
+
+INSERT INTO users (full_name, username, email, password_hash, role, status)
+SELECT 'Student Test User', 'student_test', 'student.test@example.com',
+       '$2y$12$VzcrMddiOUcN.kFtzYREk.lIGLu9oS8atEarZsRfsycFJAXTPPARi',
+       'student', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'student_test' OR email = 'student.test@example.com');
+
+INSERT INTO users (full_name, username, email, password_hash, role, status)
+SELECT 'Teacher Test User', 'teacher_test', 'teacher.test@example.com',
+       '$2y$12$RRovO6xcTuKKIr0T3X75O.000aLUjl1CrUpN6WXBHp6.5/JLgbXs2',
+       'teacher', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'teacher_test' OR email = 'teacher.test@example.com');
+
+INSERT INTO users (full_name, username, email, password_hash, role, status)
+SELECT 'Cashier Test User', 'cashier_test', 'cashier.test@example.com',
+       '$2y$12$w8da55wDqII6WKRQ0o8AKOF8prfIDfGTlHgUivHr4xHk1dsuCQWle',
+       'cashier', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'cashier_test' OR email = 'cashier.test@example.com');
+
+-- Student profile (linked to student_test + TEST-PROG; only if missing).
+INSERT INTO student_profiles (user_id, student_number, program_id, year_level, section, contact_number, address)
+SELECT u.id, 'TEST-STU-0001', p.id, 1, 'TEST-A', '0000000000', 'Local Test Address'
+FROM users u
+JOIN programs p ON p.code = 'TEST-PROG'
+WHERE u.username = 'student_test'
+  AND NOT EXISTS (SELECT 1 FROM student_profiles sp WHERE sp.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM student_profiles sp2 WHERE sp2.student_number = 'TEST-STU-0001');
+
+-- Staff profiles (linked to teacher_test / cashier_test; only if missing).
+INSERT INTO staff_profiles (user_id, employee_number, position, department, contact_number)
+SELECT u.id, 'TEST-TCH-0001', 'Teacher', 'Academics', '0000000000'
+FROM users u
+WHERE u.username = 'teacher_test'
+  AND NOT EXISTS (SELECT 1 FROM staff_profiles sp WHERE sp.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM staff_profiles sp2 WHERE sp2.employee_number = 'TEST-TCH-0001');
+
+INSERT INTO staff_profiles (user_id, employee_number, position, department, contact_number)
+SELECT u.id, 'TEST-CSH-0001', 'Cashier', 'Finance', '0000000000'
+FROM users u
+WHERE u.username = 'cashier_test'
+  AND NOT EXISTS (SELECT 1 FROM staff_profiles sp WHERE sp.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM staff_profiles sp2 WHERE sp2.employee_number = 'TEST-CSH-0001');
 
 -- =====================================================================
 -- PROTECTIVE TRIGGERS
@@ -619,6 +698,22 @@ INSERT INTO settings (setting_key, setting_value, description) VALUES
 -- revoke, or expire records instead. Triggers are used in addition to
 -- ON DELETE RESTRICT foreign keys.
 -- =====================================================================
+DROP TRIGGER IF EXISTS trg_audit_logs_block_delete;
+DROP TRIGGER IF EXISTS trg_audit_logs_block_update;
+DROP TRIGGER IF EXISTS trg_credit_ledger_block_delete;
+DROP TRIGGER IF EXISTS trg_credit_ledger_block_update;
+DROP TRIGGER IF EXISTS trg_credit_ledger_validate_insert;
+DROP TRIGGER IF EXISTS trg_scan_logs_block_delete;
+DROP TRIGGER IF EXISTS trg_scan_logs_block_update;
+DROP TRIGGER IF EXISTS trg_qr_tokens_block_delete;
+DROP TRIGGER IF EXISTS trg_permits_block_delete;
+DROP TRIGGER IF EXISTS trg_receipts_block_delete;
+DROP TRIGGER IF EXISTS trg_receipts_block_update;
+DROP TRIGGER IF EXISTS trg_payment_events_block_delete;
+DROP TRIGGER IF EXISTS trg_payment_events_block_update;
+DROP TRIGGER IF EXISTS trg_payments_block_delete;
+DROP TRIGGER IF EXISTS trg_assessments_block_delete;
+
 DELIMITER $$
 
 CREATE TRIGGER trg_assessments_block_delete

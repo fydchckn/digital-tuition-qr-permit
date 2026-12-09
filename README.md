@@ -1,4 +1,4 @@
-# Digital Tuition Payment and QR Exam Permit System
+﻿# Digital Tuition Payment and QR Exam Permit System
 
 A capstone project for managing student tuition assessments, payment records,
 receipts, and QR-coded examination permits. The system is built with **native
@@ -44,63 +44,63 @@ Laravel, or any other framework.
 
 ```text
 digital-tuition-qr-permit/
-│
-├── admin/
-│   ├── index.php              # Admin dashboard (Task 3A)
-│   ├── users.php              # User account list, search, filter, activate/deactivate
-│   ├── user-form.php          # Create/edit user account and role
-│   ├── students.php           # Student list, search, filter, activate/deactivate
-│   ├── student-form.php       # Create/edit student account and academic profile
-│   ├── student-import.php     # Two-step CSV preview and import
-│   ├── staff.php              # Staff list, search, filter, activate/deactivate
-│   ├── staff-form.php         # Create/edit staff account and profile
-│   ├── programs.php           # Program list and year/section breakdown
-│   ├── program-form.php       # Create/edit program
-│   ├── audit.php              # Read-only audit log viewer
-│   └── includes/
-│       ├── layout.php         # Admin sidebar and page layout
-│       ├── helpers.php        # Validation, audit, profile, and UI helpers
-│       ├── student_import.php # CSV parsing and row validation
-│       └── .htaccess          # Blocks direct browser access
-│
-├── student/index.php          # Student placeholder page (Task 2)
-├── teacher/index.php          # Teacher/Proctor placeholder page (Task 2)
-├── cashier/index.php          # Cashier placeholder page (Task 2)
-│
-├── config/
-│   ├── app.php                # Shared app settings and URL helpers
-│   ├── database.php           # Real local DB credentials (ignored by Git)
-│   ├── database.example.php   # Safe example configuration (committed)
-│   └── .htaccess              # Blocks direct browser access
-│
-├── services/                  # Future business-logic classes/functions
-├── includes/
-│   ├── auth.php               # Session, login, role, and CSRF helpers
-│   ├── header.php             # Shared page header and navigation
-│   ├── footer.php             # Shared page footer
-│   ├── access-denied.php      # HTTP 403 access-denied page
-│   └── .htaccess              # Blocks direct browser access
-│
-├── assets/
-│   ├── css/
-│   │   └── style.css          # Shared page and admin styling
-│   ├── js/
-│   │   └── main.js            # Minimal shared JavaScript
-│   ├── images/                # Future images and icons
-│   └── samples/
-│       └── student-import-sample.csv # Fictional CSV import sample
-│
-├── database/
-│   ├── schema.sql             # Complete MySQL schema
-│   ├── create_test_accounts.php # Local test accounts (CLI only)
-│   ├── create_sample_programs.php # Local sample programs (CLI only)
-│   └── .htaccess              # Blocks direct browser access
-│
-├── index.php                  # Home page and DB status check
-├── login.php                  # Login page
-├── logout.php                 # Logout handler
-├── README.md                  # This file
-└── .gitignore                 # Keeps local secrets and temp files out of Git
+â”‚
+â”œâ”€â”€ admin/
+â”‚   â”œâ”€â”€ index.php              # Admin dashboard (Task 3A)
+â”‚   â”œâ”€â”€ users.php              # User account list, search, filter, activate/deactivate
+â”‚   â”œâ”€â”€ user-form.php          # Create/edit user account and role
+â”‚   â”œâ”€â”€ students.php           # Student list, search, filter, activate/deactivate
+â”‚   â”œâ”€â”€ student-form.php       # Create/edit student account and academic profile
+â”‚   â”œâ”€â”€ student-import.php     # Two-step CSV preview and import
+â”‚   â”œâ”€â”€ staff.php              # Staff list, search, filter, activate/deactivate
+â”‚   â”œâ”€â”€ staff-form.php         # Create/edit staff account and profile
+â”‚   â”œâ”€â”€ programs.php           # Program list and year/section breakdown
+â”‚   â”œâ”€â”€ program-form.php       # Create/edit program
+â”‚   â”œâ”€â”€ audit.php              # Read-only audit log viewer
+â”‚   â””â”€â”€ includes/
+â”‚       â”œâ”€â”€ layout.php         # Admin sidebar and page layout
+â”‚       â”œâ”€â”€ helpers.php        # Validation, audit, profile, and UI helpers
+â”‚       â”œâ”€â”€ student_import.php # CSV parsing and row validation
+â”‚       â””â”€â”€ .htaccess          # Blocks direct browser access
+â”‚
+â”œâ”€â”€ student/index.php          # Student placeholder page (Task 2)
+â”œâ”€â”€ teacher/index.php          # Teacher/Proctor placeholder page (Task 2)
+â”œâ”€â”€ cashier/index.php          # Cashier placeholder page (Task 2)
+â”‚
+â”œâ”€â”€ config/
+â”‚   â”œâ”€â”€ app.php                # Shared app settings and URL helpers
+â”‚   â”œâ”€â”€ database.php           # Real local DB credentials (ignored by Git)
+â”‚   â”œâ”€â”€ database.example.php   # Safe example configuration (committed)
+â”‚   â””â”€â”€ .htaccess              # Blocks direct browser access
+â”‚
+â”œâ”€â”€ services/                  # Future business-logic classes/functions
+â”œâ”€â”€ includes/
+â”‚   â”œâ”€â”€ auth.php               # Session, login, role, and CSRF helpers
+â”‚   â”œâ”€â”€ header.php             # Shared page header and navigation
+â”‚   â”œâ”€â”€ footer.php             # Shared page footer
+â”‚   â”œâ”€â”€ access-denied.php      # HTTP 403 access-denied page
+â”‚   â””â”€â”€ .htaccess              # Blocks direct browser access
+â”‚
+â”œâ”€â”€ assets/
+â”‚   â”œâ”€â”€ css/
+â”‚   â”‚   â””â”€â”€ style.css          # Shared page and admin styling
+â”‚   â”œâ”€â”€ js/
+â”‚   â”‚   â””â”€â”€ main.js            # Minimal shared JavaScript
+â”‚   â”œâ”€â”€ images/                # Future images and icons
+â”‚   â””â”€â”€ samples/
+â”‚       â””â”€â”€ student-import-sample.csv # Fictional CSV import sample
+â”‚
+â”œâ”€â”€ database/
+â”‚   â”œâ”€â”€ schema.sql             # Complete MySQL schema
+â”‚   â”œâ”€â”€ create_test_accounts.php # Local test accounts (CLI only)
+â”‚   â”œâ”€â”€ create_sample_programs.php # Local sample programs (CLI only)
+â”‚   â””â”€â”€ .htaccess              # Blocks direct browser access
+â”‚
+â”œâ”€â”€ index.php                  # Home page and DB status check
+â”œâ”€â”€ login.php                  # Login page
+â”œâ”€â”€ logout.php                 # Logout handler
+â”œâ”€â”€ README.md                  # This file
+â””â”€â”€ .gitignore                 # Keeps local secrets and temp files out of Git
 ```
 
 The admin folder now contains the Task 3A management module. The student,
@@ -127,11 +127,27 @@ The schema file creates the database automatically. You can import it directly.
 5. Leave the format as **SQL**.
 6. Click **Import**.
 7. After it finishes, the database `digital_tuition_qr_permit` should appear in
-   the left sidebar with 16 tables.
+   the left sidebar with 19 tables.
+8. The four local test accounts are created automatically by the import (no
+   script/command needed). You can log in right away:
 
+   | Role | Username | Password |
+   |---|---|---|
+   | Administrator | `admin_test` | `test123` |
+   | Student | `student_test` | `test123` |
+   | Teacher | `teacher_test` | `test123` |
+   | Cashier | `cashier_test` | `test123` |
+
+> **Important:** import `schema.sql` only once, into an **empty/fresh** setup.
+> Do **not** re-import it on top of an existing `digital_tuition_qr_permit`
+> database. Re-importing over existing objects will show "already exists" /
+> duplicate-key errors and can leave the import looking partially failed.
 > If you already imported the schema and want a fresh copy, drop the
 > `digital_tuition_qr_permit` database in phpMyAdmin first, then import
-> `schema.sql` again.
+> `schema.sql` again. Only do this when it is safe to delete all local data.
+> Do **not** run the files in `database/migrations/` after a fresh schema
+> import — the full schema already includes them. Migrations are only for
+> upgrading an older existing database.
 
 ### Option B: Import using the MySQL command line
 
@@ -279,21 +295,21 @@ The schema contains these 16 tables:
 ### Main relationships
 
 ```text
-users (1) ──── (1) student_profiles
-users (1) ──── (1) staff_profiles
-programs (1) ──── (N) student_profiles
-programs (1) ──── (N) fee_schedules
-examination_periods (1) ──── (N) fee_schedules
-examination_periods (1) ──── (N) assessments
-student_profiles (1) ──── (N) assessments
-assessments (1) ──── (N) payments
-payments (1) ──── (1) receipts
-payments (1) ──── (N) payment_events
-assessments (1) ──── (1) permits
-permits (1) ──── (N) qr_tokens
-qr_tokens (1) ──── (N) scan_logs
-users (1) ──── (N) notifications
-users (1) ──── (N) audit_logs
+users (1) â”€â”€â”€â”€ (1) student_profiles
+users (1) â”€â”€â”€â”€ (1) staff_profiles
+programs (1) â”€â”€â”€â”€ (N) student_profiles
+programs (1) â”€â”€â”€â”€ (N) fee_schedules
+examination_periods (1) â”€â”€â”€â”€ (N) fee_schedules
+examination_periods (1) â”€â”€â”€â”€ (N) assessments
+student_profiles (1) â”€â”€â”€â”€ (N) assessments
+assessments (1) â”€â”€â”€â”€ (N) payments
+payments (1) â”€â”€â”€â”€ (1) receipts
+payments (1) â”€â”€â”€â”€ (N) payment_events
+assessments (1) â”€â”€â”€â”€ (1) permits
+permits (1) â”€â”€â”€â”€ (N) qr_tokens
+qr_tokens (1) â”€â”€â”€â”€ (N) scan_logs
+users (1) â”€â”€â”€â”€ (N) notifications
+users (1) â”€â”€â”€â”€ (N) audit_logs
 ```
 
 ---
@@ -369,64 +385,44 @@ role's page receives an **HTTP 403 Access Denied** page.
 The `.htaccess` files in `config/`, `database/`, and `includes/` block direct
 browser access to those folders when the project runs under Apache.
 
-### 10.4 Create the test accounts
+### 10.4 Test accounts (automatic on fresh import)
 
-The test password is **not stored in this repository**. The script reads it from
-the `TEST_ACCOUNT_PASSWORD` environment variable. Set the variable in the same
-terminal that runs the script.
+The four local test accounts are **seeded automatically** when you import
+`database/schema.sql` into a fresh/empty database (see section 4). No CMD,
+PowerShell, or extra script is required for a fresh install.
 
-**PowerShell:**
+| Role | Username | Password |
+|---|---|---|
+| Admin | `admin_test` | `test123` |
+| Student | `student_test` | `test123` |
+| Teacher/Proctor | `teacher_test` | `test123` |
+| Cashier | `cashier_test` | `test123` |
 
-```powershell
-$env:TEST_ACCOUNT_PASSWORD = "choose-a-long-local-password"
-C:\xampp\php\php.exe database\create_test_accounts.php
-```
+Log in with the username (or the seeded email) and password `test123`.
 
-**Command Prompt:**
+> These are **local testing accounts only** (clearly labeled). Change or
+> disable them before deploying the system. The passwords in `schema.sql` are
+> stored as hashes (generated with `password_hash(..., PASSWORD_DEFAULT)`), not
+> plain text.
 
-```bat
-set TEST_ACCOUNT_PASSWORD=choose-a-long-local-password
-C:\xampp\php\php.exe database\create_test_accounts.php
-```
+**Optional:** `database/create_test_accounts.php` is kept as a CLI-only helper
+for local development (e.g. to recreate missing test accounts/profiles on an
+existing dev DB). It is **not required** for a fresh install. Run it with
+`C:\xampp\php\php.exe database/create_test_accounts.php` (defaults to
+`test123`; you may override with `TEST_ACCOUNT_PASSWORD`). It never overwrites
+existing accounts/passwords/profiles.
 
-Expected output:
-
-```text
-CREATED: admin_test (admin)
-CREATED: student_test (student)
-CREATED: teacher_test (teacher)
-CREATED: cashier_test (cashier)
-
-Test accounts are ready.
-Password source: TEST_ACCOUNT_PASSWORD environment variable.
-Login with either the username or the email address.
-```
-
-If the variable is missing, the script stops and prints the same setup
-instructions. The value must be at least 12 characters long.
-
-Running the script again is safe. Missing accounts are created, and existing
-test accounts have their password refreshed to the current value of the
-environment variable.
-
-> The variable exists only in that terminal window. Open a new terminal and you
-> must set it again. The script hashes the value with
-> `password_hash(..., PASSWORD_DEFAULT)` before saving it, so the plain-text
-> password is never written to the database or to Git.
->
-> The script is CLI-only and refuses to run in a browser.
-
-### 10.5 Test accounts
+### 10.5 Test accounts (reference)
 
 | Role | Username | Email | Password |
 |---|---|---|---|
-| Admin | `admin_test` | `admin.test@example.com` | the value of `TEST_ACCOUNT_PASSWORD` |
-| Student | `student_test` | `student.test@example.com` | the value of `TEST_ACCOUNT_PASSWORD` |
-| Teacher/Proctor | `teacher_test` | `teacher.test@example.com` | the value of `TEST_ACCOUNT_PASSWORD` |
-| Cashier | `cashier_test` | `cashier.test@example.com` | the value of `TEST_ACCOUNT_PASSWORD` |
+| Admin | `admin_test` | `admin.test@example.com` | `test123` |
+| Student | `student_test` | `student.test@example.com` | `test123` |
+| Teacher/Proctor | `teacher_test` | `teacher.test@example.com` | `test123` |
+| Cashier | `cashier_test` | `cashier.test@example.com` | `test123` |
 
-> These are local test accounts only. Change or delete them before deploying
-> the system.
+> Seeded automatically by a fresh `schema.sql` import. Local testing only —
+> change or delete before deploying.
 
 ### 10.6 Testing checklist
 
@@ -435,7 +431,7 @@ Start **Apache** and **MySQL**, then open
 
 | # | Test | Expected result |
 |---|---|---|
-| 1 | Log in as `admin_test` with the password set in `TEST_ACCOUNT_PASSWORD` | Redirected to `admin/index.php` and sees **Admin Module** |
+| 1 | Log in as `admin_test` with password `test123` | Redirected to `admin/index.php` and sees **Admin Module** |
 | 1b | Log in as `student.test@example.com` with the same password | Redirected to `student/index.php` (email login works) |
 | 2 | Log in as `admin_test` with a wrong password | Stays on the login page and sees **Invalid username/email or password.** |
 | 3 | Log in as `not_a_real_user` with any password | Same generic error; the page does not say the account is missing |
@@ -449,12 +445,12 @@ Start **Apache** and **MySQL**, then open
 
 Additional checks:
 
-- Submit the login form with the CSRF token removed or changed → **Your session
+- Submit the login form with the CSRF token removed or changed â†’ **Your session
   expired. Please refresh the page and try again.**
 - Open `http://localhost/digital-tuition-qr-permit/config/database.php`
-  directly → **403 Forbidden**.
+  directly â†’ **403 Forbidden**.
 - Open `http://localhost/digital-tuition-qr-permit/database/schema.sql`
-  directly → **403 Forbidden**.
+  directly â†’ **403 Forbidden**.
 
 ### 10.7 Security features implemented
 
@@ -587,7 +583,7 @@ student counts by year level and section. Inactive programs can still be viewed,
 but new student profiles must use an active program.
 
 If the Program dropdown is empty, no programs have been created yet. Create one
-under **Programs & Sections → Add Program**. For local development, you can also
+under **Programs & Sections â†’ Add Program**. For local development, you can also
 seed a small set of fictional programs:
 
 ```powershell
@@ -639,7 +635,7 @@ Import rules:
 - Required columns are checked before any row is imported.
 - Student numbers, usernames, and emails must be unique in the file and database.
 - Program codes must exist and be active.
-- Year level must be 1–6.
+- Year level must be 1â€“6.
 - Invalid and duplicate rows are shown in the preview and cannot be silently skipped.
 - Confirming the import revalidates every row before inserting.
 - The whole import uses a database transaction; each row uses a savepoint.
@@ -657,13 +653,13 @@ Start Apache and MySQL, then open
 | 2 | While logged in as Student, open `admin/index.php` | HTTP 403 Access Denied |
 | 3 | While logged in as Teacher, open `admin/index.php` | HTTP 403 Access Denied |
 | 4 | While logged in as Cashier, open `admin/index.php` | HTTP 403 Access Denied |
-| 5 | **User Accounts → Create User** | New account appears in the list |
+| 5 | **User Accounts â†’ Create User** | New account appears in the list |
 | 6 | Edit that account and change its role | New role is shown and saved |
 | 7 | Use **Deactivate** then **Activate** on the account | Status changes in the list and database |
-| 8 | **Student Records → Add Student**, then edit it | Account and profile are created/updated; history remains |
+| 8 | **Student Records â†’ Add Student**, then edit it | Account and profile are created/updated; history remains |
 | 9 | Try to create another student with the same student number | Validation error; no duplicate profile is created |
-| 10 | **Staff Records → Create Staff**, then edit it | Account and staff profile are created/updated |
-| 11 | **Programs & Sections → Add Program**, edit it, deactivate/reactivate it | Program changes and status are saved |
+| 10 | **Staff Records â†’ Create Staff**, then edit it | Account and staff profile are created/updated |
+| 11 | **Programs & Sections â†’ Add Program**, edit it, deactivate/reactivate it | Program changes and status are saved |
 | 12 | **Student CSV Import** with valid sample rows | Preview shows valid rows; confirm imports them |
 | 13 | Import a file with a duplicate number and an invalid program code | Both rows are rejected with reasons; valid rows still import |
 | 14 | Open **Audit Log** after making changes | New entries show the actor, action, entity, and old/new values |
@@ -671,11 +667,11 @@ Start Apache and MySQL, then open
 
 Additional checks:
 
-- Try to deactivate your own admin account → blocked with a message.
-- Try to remove the last active administrator → blocked with a message.
-- Submit an admin form with the CSRF token removed → rejected.
-- Upload a `.txt` file or a CSV missing required columns → rejected with a message.
-- Open `admin/includes/helpers.php` directly → **403 Forbidden** under Apache.
+- Try to deactivate your own admin account â†’ blocked with a message.
+- Try to remove the last active administrator â†’ blocked with a message.
+- Submit an admin form with the CSRF token removed â†’ rejected.
+- Upload a `.txt` file or a CSV missing required columns â†’ rejected with a message.
+- Open `admin/includes/helpers.php` directly â†’ **403 Forbidden** under Apache.
 
 ### 11.8 Known limitations
 
@@ -710,9 +706,11 @@ The following modules are for later tasks and are intentionally absent:
 
 ## 13. What to Do Next
 
-1. Run `C:\xampp\php\php.exe database\create_test_accounts.php` if the test accounts
-   were removed or need a password refresh.
+1. (Fresh install) Test accounts are already seeded by `schema.sql` (`test123`).
+   Optional: run `C:\xampp\php\php.exe database\create_test_accounts.php` to
+   recreate missing test accounts/profiles on an existing dev DB.
 2. Test all four roles using the checklists in sections 10.6 and 11.7.
 3. Confirm that cross-role pages return **HTTP 403**.
 4. Review the admin module and audit log with your team.
 5. Wait for approval before starting **Task 3B**.
+
