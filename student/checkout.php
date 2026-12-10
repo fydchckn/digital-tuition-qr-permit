@@ -11,7 +11,7 @@ $user = currentUser();
 $pdo = getDatabaseConnection();
 $profile = studentCurrentProfile($pdo, (int) ($user['id'] ?? 0));
 
-$pageTitle = 'Student Checkout (Simulated GCash/Maya)';
+$pageTitle = 'Payment Checkout';
 
 function h(?string $value): string
 {
@@ -57,10 +57,11 @@ function studentCheckoutRedirect(array $params = []): void
     exit;
 }
 
-// Local simulated demo methods only. No real gateway / no real credentials collected.
+// Local payment method options only. No real gateway / no real credentials collected.
 $allowedMethods = [
-    'gcash' => 'GCash (Simulated Demo)',
-    'maya' => 'Maya (Simulated Demo)',
+    'gcash' => 'GCash',
+    'maya' => 'Maya',
+    'card' => 'Credit/Debit Card',
 ];
 
 $errors = [];
@@ -226,7 +227,7 @@ require __DIR__ . '/../includes/header.php';
 <div class="page-heading">
     <div>
         <h1 class="page-heading-title">Student Checkout</h1>
-        <p class="page-heading-subtitle">Create a local simulated GCash/Maya payment for your own assessment. No real money is collected.</p>
+        <p class="page-heading-subtitle">Select an assessment, choose GCash, Maya, or Card, and proceed to payment.</p>
     </div>
     <a class="btn btn-outline-secondary" href="<?= h(appUrl('student/index.php')) ?>">
         <i class="bi bi-arrow-left" aria-hidden="true"></i>
@@ -245,7 +246,7 @@ require __DIR__ . '/../includes/header.php';
 
 <div class="alert alert-warning app-alert" role="alert">
     <i class="bi bi-exclamation-triangle-fill app-alert-icon" aria-hidden="true"></i>
-    <span><strong>Demo simulation only.</strong> This is a local demonstration system. No real money is collected. Do not enter real GCash numbers, MPINs, OTPs, card numbers, Maya credentials, or banking passwords.</span>
+    <span><strong>Simulation only — no actual payment will be processed.</strong></span>
 </div>
 
 <?php foreach ($errors as $error): ?>
@@ -268,8 +269,8 @@ require __DIR__ . '/../includes/header.php';
             <div class="card-body">
                 <div class="section-heading">
                     <div>
-                        <h2>Simulated Payment Form</h2>
-                        <p class="section-sub">Select a payable assessment, choose GCash/Maya (demo), then continue to the simulated checkout.</p>
+                        <h2>Payment Details</h2>
+                        <p class="section-sub">Select a payable assessment, choose a payment method, then continue to payment.</p>
                     </div>
                 </div>
                 <?php if (empty($payableAssessments)): ?>
@@ -305,13 +306,13 @@ require __DIR__ . '/../includes/header.php';
                         </div>
 
                         <div class="mb-3">
-                            <label for="payment_method" class="form-label">Payment Method (Simulated)</label>
+                            <label for="payment_method" class="form-label">Payment Method</label>
                             <select class="form-select" id="payment_method" name="payment_method" required>
                                 <?php foreach ($allowedMethods as $value => $label): ?>
                                     <option value="<?= h($value) ?>" <?= ($selectedMethod === $value) ? 'selected' : '' ?>><?= h($label) ?></option>
                                 <?php endforeach; ?>
                             </select>
-                            <div class="form-text">GCash and Maya are local demo simulations only. No real wallet transaction is sent.</div>
+                            <div class="form-text">Choose GCash, Maya, or Card to continue.</div>
                         </div>
 
                         <div class="mb-3">
@@ -327,7 +328,7 @@ require __DIR__ . '/../includes/header.php';
 
                         <button type="submit" class="btn btn-primary" <?= !$selectedIsPayable ? 'disabled' : '' ?>>
                             <i class="bi bi-arrow-right-circle" aria-hidden="true"></i>
-                            Continue to Simulated Checkout
+                            Proceed to Payment
                         </button>
                     </form>
                 <?php endif; ?>
@@ -386,7 +387,7 @@ require __DIR__ . '/../includes/header.php';
         </div>
         <div class="alert alert-info app-alert mt-3 mb-0" role="alert">
             <i class="bi bi-info-circle-fill app-alert-icon" aria-hidden="true"></i>
-            <span><strong>How this works:</strong> Submit this form to create a pending simulated payment, then complete the demo GCash/Maya checkout on the next page. No real money is collected. Your balance changes only after the simulated payment is confirmed by the server.</span>
+            <span><strong>How this works:</strong> Create a pending payment, then complete the selected checkout on the next page. Your balance updates only after the server confirms the payment.</span>
         </div>
     </div>
 </div>
