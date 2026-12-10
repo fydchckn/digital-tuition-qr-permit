@@ -219,6 +219,10 @@ require __DIR__ . '/../includes/header.php';
                     <div class="qr-panel">
                         <div id="qrcode" aria-label="Exam permit QR code"></div>
                         <div id="qrcodeError" class="alert alert-danger mt-3 mb-0 d-none" role="alert"></div>
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="downloadQrBtn" disabled>
+                            <i class="bi bi-download" aria-hidden="true"></i>
+                            Save QR image
+                        </button>
                         <span class="verify-stamp mt-2">
                             <i class="bi bi-shield-check" aria-hidden="true"></i>
                             Scan this QR at exam entry
@@ -439,16 +443,23 @@ require __DIR__ . '/../includes/header.php';
                         $permitWindowEnd = null;
                         $permitWindowOpen = true;
                         $pw = $pdo->prepare(
-                            'SELECT ep.exam_start_date, ep.exam_end_date, ep.permit_validity_start_date, ep.permit_validity_end_date
+                            'SELECT ep.exam_start_date, ep.exam_end_date, ep.permit_validity_start_date, ep.permit_validity_end_date,
+                                    p.issued_at, p.valid_until
                              FROM assessments a
                              INNER JOIN examination_periods ep ON ep.id = a.examination_period_id
+                             LEFT JOIN permits p ON p.assessment_id = a.id AND p.id = :permit_id
                              WHERE a.id = :id LIMIT 1'
                         );
-                        $pw->execute(['id' => (int) $selected['id']]);
+                        $pw->execute(['id' => (int) $selected['id'], 'permit_id' => (int) $selected['permit_id']]);
                         $pwRow = $pw->fetch();
                         if (is_array($pwRow)) {
-                            $permitWindowStart = trim((string) ($pwRow['permit_validity_start_date'] ?? $pwRow['exam_start_date'] ?? ''));
-                            $permitWindowEnd = trim((string) ($pwRow['permit_validity_end_date'] ?? $pwRow['exam_end_date'] ?? ''));
+                            $permitWindowStart = trim((string) ($pwRow['permit_validity_start_date'] ?? ''));
+                            $permitWindowEnd = trim((string) ($pwRow['permit_validity_end_date'] ?? ''));
+                            if ($permitWindowStart === '' || $permitWindowEnd === '') {
+                                // No explicit QR scanning window: use the permit's own validity dates.
+                                $permitWindowStart = !empty($pwRow['issued_at']) ? substr((string) $pwRow['issued_at'], 0, 10) : trim((string) ($pwRow['exam_start_date'] ?? ''));
+                                $permitWindowEnd = !empty($pwRow['valid_until']) ? substr((string) $pwRow['valid_until'], 0, 10) : trim((string) ($pwRow['exam_end_date'] ?? ''));
+                            }
                             $startTs = $permitWindowStart !== '' ? ($permitWindowStart . ' 00:00:00') : null;
                             $endTs = $permitWindowEnd !== '' ? ($permitWindowEnd . ' 23:59:59') : null;
                             $nowUtc = gmdate('Y-m-d H:i:s');
@@ -459,7 +470,7 @@ require __DIR__ . '/../includes/header.php';
                         <i class="bi bi-qr-code app-alert-icon" aria-hidden="true"></i>
                         <span>
                             No active QR code found for this issued permit. You can generate your QR now.
-                            The QR will be shown only once (save or screenshot it). The same QR can be used for different exam sessions, but only once per session, and only during the exam/scanning window.
+                            The QR will be shown only once (save or screenshot it). The same QR can be scanned once per examination period and is accepted from <?= h((string) ($permitWindowStart ?? '')) ?> through <?= h((string) ($permitWindowEnd ?? '')) ?>.
                         </span>
                     </div>
                     <?php if (!$permitWindowOpen && $permitWindowStart !== ''): ?>
@@ -467,7 +478,7 @@ require __DIR__ . '/../includes/header.php';
                             <i class="bi bi-info-circle-fill app-alert-icon" aria-hidden="true"></i>
                             <span>
                                 <strong>Early QR generation is allowed.</strong>
-                                You can generate your QR now. Scanner verification will accept it only when the exam/scanning window opens (starts <?= h($permitWindowStart) ?>).
+                                You can generate your QR now. Scanner verification accepts it from <?= h($permitWindowStart) ?> through <?= h((string) ($permitWindowEnd ?? '')) ?>.
                             </span>
                         </div>
                     <?php endif; ?>
@@ -488,24 +499,49 @@ require __DIR__ . '/../includes/header.php';
 <?php endif; ?>
 
 <?php if ($generatedToken !== null): ?>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="<?= e(appUrl('assets/js/qrcode.min.js')) ?>"></script>
 <script>
 (function () {
     var el = document.getElementById('qrcode');
     var err = document.getElementById('qrcodeError');
+    var downloadBtn = document.getElementById('downloadQrBtn');
     var token = <?= json_encode($generatedToken) ?>;
     function showErr(msg) {
         if (err) { err.textContent = msg; err.classList.remove('d-none'); }
         if (el) { el.innerHTML = ''; }
+        if (downloadBtn) { downloadBtn.disabled = true; }
     }
     if (!el) { return; }
     if (!token) { showErr('Unable to generate QR code: missing secure token. Please go back and click “Generate QR Token” again.'); return; }
-    if (!window.QRCode) { showErr('Unable to display the QR code because the QR library could not load. Check your internet connection, then regenerate the QR token.'); return; }
+    if (!window.QRCode) { showErr('Unable to display the QR code because the QR library could not load. Please refresh the page.'); return; }
     try {
         el.innerHTML = '';
-        new QRCode(el, { text: token, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+        new QRCode(el, {
+            text: token,
+            width: 300,
+            height: 300,
+            correctLevel: QRCode.CorrectLevel.H,
+            colorDark: '#000000',
+            colorLight: '#ffffff'
+        });
         if (!el.querySelector('img') && !el.querySelector('canvas')) {
             showErr('The QR code could not be rendered. Please regenerate the QR token.');
+            return;
+        }
+        if (downloadBtn) {
+            downloadBtn.disabled = false;
+            downloadBtn.addEventListener('click', function () {
+                var img = el.querySelector('img');
+                var canvas = el.querySelector('canvas');
+                var dataUrl = img && img.src ? img.src : (canvas ? canvas.toDataURL('image/png') : '');
+                if (!dataUrl) { return; }
+                var link = document.createElement('a');
+                link.href = dataUrl;
+                link.download = 'exam-permit-qr-<?= h((string) ($generatedPermit['permit_number'] ?? 'permit')) ?>.png';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            });
         }
     } catch (e) {
         showErr('The QR code could not be rendered. Please regenerate the QR token.');

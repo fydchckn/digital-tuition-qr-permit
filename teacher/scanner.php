@@ -39,6 +39,43 @@ function scanDetailStatusLabel(string $value): string {
     };
 }
 
+/**
+ * Load the permit details shown after a successful/failed validation.
+ *
+ * @return array<string,mixed>|null
+ */
+function fetchScanDetails(PDO $pdo, int $permitId): ?array {
+    if ($permitId <= 0) {
+        return null;
+    }
+    $detailStmt = $pdo->prepare(
+        'SELECT p.id AS permit_id, p.permit_number, p.status AS permit_status, p.issued_at, p.valid_until,
+                a.id AS assessment_id, a.status AS assessment_status, a.amount_due,
+                sp.student_number, sp.year_level, sp.section,
+                u.full_name AS student_name,
+                prog.code AS program_code, prog.name AS program_name,
+                ep.name AS period_name, ep.school_year, ep.semester, ep.exam_start_date, ep.exam_end_date,
+                COALESCE(SUM(CASE WHEN pay.status = "confirmed" THEN pay.amount ELSE 0 END), 0) AS confirmed_paid
+         FROM permits p
+         INNER JOIN assessments a ON a.id = p.assessment_id
+         INNER JOIN student_profiles sp ON sp.id = a.student_id
+         INNER JOIN users u ON u.id = sp.user_id
+         LEFT JOIN programs prog ON prog.id = sp.program_id
+         INNER JOIN examination_periods ep ON ep.id = a.examination_period_id
+         LEFT JOIN payments pay ON pay.assessment_id = a.id
+         WHERE p.id = :permit_id
+         GROUP BY p.id, p.permit_number, p.status, p.issued_at, p.valid_until,
+                  a.id, a.status, a.amount_due,
+                  sp.student_number, sp.year_level, sp.section,
+                  u.full_name, prog.code, prog.name,
+                  ep.name, ep.school_year, ep.semester, ep.exam_start_date, ep.exam_end_date
+         LIMIT 1'
+    );
+    $detailStmt->execute(['permit_id' => $permitId]);
+    $row = $detailStmt->fetch();
+    return $row === false ? null : $row;
+}
+
 $periodsStmt = $pdo->query(
     "SELECT id, name, school_year, semester, status
      FROM examination_periods
@@ -77,6 +114,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (is_array($scanResult) && !empty($scanResult['examination_period_name'])) {
                 $selectedPeriodName = (string) $scanResult['examination_period_name'];
             }
+            if (is_array($scanResult)) {
+                $scanDetails = fetchScanDetails($pdo, (int) ($scanResult['permit_id'] ?? 0));
+            }
         }
     } elseif ($tokenInput === '') {
         $errors[] = 'Please scan a QR code or use Manual Entry.';
@@ -90,37 +130,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (is_array($scanResult) && !empty($scanResult['examination_period_name'])) {
             $selectedPeriodName = (string) $scanResult['examination_period_name'];
         }
-
-        $permitId = (int) ($scanResult['permit_id'] ?? 0);
-        if ($permitId > 0) {
-            $detailStmt = $pdo->prepare(
-                'SELECT p.id AS permit_id, p.permit_number, p.status AS permit_status, p.issued_at, p.valid_until,
-                        a.id AS assessment_id, a.status AS assessment_status, a.amount_due,
-                        sp.student_number, sp.year_level, sp.section,
-                        u.full_name AS student_name,
-                        prog.code AS program_code, prog.name AS program_name,
-                        ep.name AS period_name, ep.school_year, ep.semester, ep.exam_start_date, ep.exam_end_date,
-                        COALESCE(SUM(CASE WHEN pay.status = "confirmed" THEN pay.amount ELSE 0 END), 0) AS confirmed_paid
-                 FROM permits p
-                 INNER JOIN assessments a ON a.id = p.assessment_id
-                 INNER JOIN student_profiles sp ON sp.id = a.student_id
-                 INNER JOIN users u ON u.id = sp.user_id
-                 LEFT JOIN programs prog ON prog.id = sp.program_id
-                 INNER JOIN examination_periods ep ON ep.id = a.examination_period_id
-                 LEFT JOIN payments pay ON pay.assessment_id = a.id
-                 WHERE p.id = :permit_id
-                 GROUP BY p.id, p.permit_number, p.status, p.issued_at, p.valid_until,
-                          a.id, a.status, a.amount_due,
-                          sp.student_number, sp.year_level, sp.section,
-                          u.full_name, prog.code, prog.name,
-                          ep.name, ep.school_year, ep.semester, ep.exam_start_date, ep.exam_end_date
-                 LIMIT 1'
-            );
-            $detailStmt->execute(['permit_id' => $permitId]);
-            $scanDetails = $detailStmt->fetch();
-            if ($scanDetails === false) {
-                $scanDetails = null;
-            }
+        if (is_array($scanResult)) {
+            $scanDetails = fetchScanDetails($pdo, (int) ($scanResult['permit_id'] ?? 0));
         }
     }
 }
@@ -282,7 +293,7 @@ require __DIR__ . '/../includes/header.php';
             <div class="card-body">
                 <div class="section-heading">
                     <div>
-                        <h2>Manual Token Entry</h2>
+                        <h2>Manual Permit Entry</h2>
                         <p class="section-sub">Enter the student's permit number to validate it for the selected examination period.</p>
                     </div>
                 </div>
@@ -297,7 +308,7 @@ require __DIR__ . '/../includes/header.php';
                     </div>
                     <button type="submit" class="btn btn-primary">
                         <i class="bi bi-shield-check" aria-hidden="true"></i>
-                        Validate QR
+                        Validate Permit
                     </button>
                     <a class="btn btn-outline-secondary ms-2" href="<?= h(appUrl('teacher/scanner.php?mode=camera&period_id=' . $selectedPeriodId)) ?>">Switch to Camera Scan</a>
                 </form>
@@ -346,7 +357,12 @@ require __DIR__ . '/../includes/header.php';
             if (statusEl) statusEl.textContent = 'Camera ready. Point it at a QR code.';
             scanner.start(
                 cameraId,
-                { fps: 10, qrbox: { width: 220, height: 220 } },
+                {
+                    fps: 10,
+                    qrbox: { width: 260, height: 260 },
+                    aspectRatio: 1.0,
+                    experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+                },
                 function (decodedText) {
                     if (!decodedText || decodedText === last) return;
                     last = decodedText;

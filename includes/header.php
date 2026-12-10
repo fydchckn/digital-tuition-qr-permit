@@ -56,7 +56,7 @@ if ($currentUser !== null) {
         href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
         rel="stylesheet"
     >
-    <link rel="stylesheet" href="<?= e(appUrl('assets/css/style.css')) ?>?v=2026aclc1">
+    <link rel="stylesheet" href="<?= e(appUrl('assets/css/style.css')) ?>?v=2026aclc2">
 </head>
 <body class="<?= e($bodyClass) ?>">
 <?php if (!$hideGlobalNav): ?>

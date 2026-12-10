@@ -1752,15 +1752,17 @@ hr {
 .qr-code-box {
     display: grid;
     place-items: center;
-    padding: 1rem;
+    padding: 1.25rem;
     border-radius: 14px;
     background: #ffffff;
     border: 1px solid var(--app-line);
+    line-height: 0;
 }
 
 #qrcode img,
 #qrcode canvas {
     display: block;
+    width: 300px;
     max-width: 100%;
     height: auto;
 }

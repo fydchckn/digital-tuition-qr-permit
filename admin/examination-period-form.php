@@ -251,7 +251,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Examination periods are never har
                     <label class="form-label" for="permit_validity_end_date">QR Scanning Ends (optional)</label>
                     <input class="<?= e(adminFieldClass($errors, 'permit_validity_end_date')) ?>" id="permit_validity_end_date" name="permit_validity_end_date" type="date" value="<?= e($values['permit_validity_end_date']) ?>">
                     <?= adminFieldError($errors, 'permit_validity_end_date') ?>
-                    <div class="form-text">Optional security setting (controls when QR scanning is accepted). Leave blank to use exam dates. Does not block early QR generation.</div>
+                    <div class="form-text">Optional security setting (controls when QR scanning is accepted). Leave blank to use each permit's issue and expiry dates. Does not block early QR generation.</div>
                 </div>
 
                 <div class="col-md-3">

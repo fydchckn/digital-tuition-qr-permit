@@ -22,16 +22,80 @@ foreach ($periodNames as $name) {
 }
 $feeRowsByPeriod = [];
 
-function defaultFeeRows(): array
+function defaultFeeRows(?array $programs = null, string $defaultAmount = ''): array
 {
-    return [['fee_id' => 0, 'program_id' => 0, 'year_level' => '', 'section' => '', 'name' => 'Examination Fee', 'amount' => '', 'is_active' => '1']];
+    $rows = [];
+    foreach ($programs ?? [] as $program) {
+        if ((int) ($program['is_active'] ?? 1) !== 1) {
+            continue;
+        }
+        $programId = (int) ($program['id'] ?? 0);
+        if ($programId <= 0) {
+            continue;
+        }
+        $rows[] = [
+            'fee_id' => 0,
+            'program_id' => $programId,
+            'year_level' => '',
+            'section' => '',
+            'name' => 'Examination Fee',
+            'amount' => $defaultAmount,
+            'is_active' => '1',
+        ];
+    }
+    if ($rows !== []) {
+        return $rows;
+    }
+    return [['fee_id' => 0, 'program_id' => 0, 'year_level' => '', 'section' => '', 'name' => 'Examination Fee', 'amount' => $defaultAmount, 'is_active' => '1']];
+}
+
+/**
+ * Ensure every active program has a fee row for the period so the exam setup
+ * automatically applies to all programs, not just one manually selected one.
+ *
+ * @param array<int,array<string,mixed>> $rows
+ * @param array<int,array<string,mixed>> $programs
+ * @return array<int,array<string,mixed>>
+ */
+function ensureAllProgramsInFeeRows(array $rows, array $programs, string $defaultAmount = ''): array
+{
+    if ($rows === []) {
+        return defaultFeeRows($programs, $defaultAmount);
+    }
+
+    $covered = [];
+    foreach ($rows as $row) {
+        $covered[(int) ($row['program_id'] ?? 0)] = true;
+    }
+
+    foreach ($programs as $program) {
+        if ((int) ($program['is_active'] ?? 1) !== 1) {
+            continue;
+        }
+        $programId = (int) ($program['id'] ?? 0);
+        if ($programId <= 0 || isset($covered[$programId])) {
+            continue;
+        }
+        $rows[] = [
+            'fee_id' => 0,
+            'program_id' => $programId,
+            'year_level' => '',
+            'section' => '',
+            'name' => 'Examination Fee',
+            'amount' => $defaultAmount,
+            'is_active' => '1',
+        ];
+        $covered[$programId] = true;
+    }
+
+    return array_values($rows);
 }
 
 foreach ($periodNames as $name) {
-    $feeRowsByPeriod[$name] = defaultFeeRows();
+    $feeRowsByPeriod[$name] = defaultFeeRows($programs);
 }
 
-function setupNormalizeFeeRowsForPeriod(array $input, string $periodKey): array
+function setupNormalizeFeeRowsForPeriod(array $input, string $periodKey, array $programs = []): array
 {
     $all = $input['fees'][$periodKey] ?? [];
     $rows = [];
@@ -62,12 +126,13 @@ function setupNormalizeFeeRowsForPeriod(array $input, string $periodKey): array
             $filtered[] = $row;
         }
     }
-    return $filtered !== [] ? array_values($filtered) : defaultFeeRows();
+    return $filtered !== [] ? array_values($filtered) : defaultFeeRows($programs);
 }
 
 function loadExistingSemesterSetupIntoForm(PDO $pdo, string $schoolYear, string $semester, array &$semesterValues, array &$periodRows, array &$feeRowsByPeriod): bool
 {
     $found = false;
+    $activePrograms = programOptions($pdo);
     $semesterValues['school_year'] = $schoolYear;
     $semesterValues['semester'] = $semester;
     $cal = loadSemesterCalendar($pdo, $schoolYear, $semester);
@@ -104,10 +169,17 @@ function loadExistingSemesterSetupIntoForm(PDO $pdo, string $schoolYear, string 
                     'is_active' => (string) ((int) ($fee['is_active'] ?? 1)),
                 ];
             }
-            $feeRowsByPeriod[$name] = $rows !== [] ? $rows : defaultFeeRows();
+            $defaultAmount = '';
+            foreach ($rows as $existingRow) {
+                if (trim((string) ($existingRow['amount'] ?? '')) !== '') {
+                    $defaultAmount = (string) $existingRow['amount'];
+                    break;
+                }
+            }
+            $feeRowsByPeriod[$name] = ensureAllProgramsInFeeRows($rows, $activePrograms, $defaultAmount);
         } else {
             $periodRows[$name]['name'] = $name;
-            $feeRowsByPeriod[$name] = defaultFeeRows();
+            $feeRowsByPeriod[$name] = defaultFeeRows($activePrograms);
         }
     }
     return $found;
@@ -221,7 +293,7 @@ if (isAdminPost()) {
                 'permit_validity_end_date' => trim((string) ($_POST['period'][$k]['permit_validity_end_date'] ?? '')),
                 'status' => trim((string) ($_POST['period'][$k]['status'] ?? 'draft')),
             ];
-            $feeRowsByPeriod[$name] = setupNormalizeFeeRowsForPeriod($_POST, $k);
+            $feeRowsByPeriod[$name] = setupNormalizeFeeRowsForPeriod($_POST, $k, $programs);
         }
     }
 
@@ -593,7 +665,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Configure one semester (First/Sec
     <div class="card shadow-sm mb-4">
         <div class="card-header bg-white"><h2 class="h5 mb-0">Section 2 - Examination Periods (Prelim / Midterm / Prefinal / Final)</h2></div>
         <div class="card-body">
-            <p class="small text-muted">Set actual exam dates for each period. Dates must fall within the semester dates above. Existing period records are matched by alias (e.g. "Prelim") to avoid duplicates.</p>
+            <p class="small text-muted">Set actual exam dates for each period. Dates must fall within the semester dates above. Existing period records are matched by alias (e.g. "Prelim") to avoid duplicates. QR scanning starts/ends are optional; leave them blank to accept scans from each permit's issue date through its expiry date.</p>
             <?php foreach ($periodNames as $name): $k = periodKey($name); $p = $periodRows[$name]; ?>
                 <div class="border rounded p-3 mb-3">
                     <h3 class="h6 mb-2"><?= e($name) ?><?php if (!empty($p['name']) && $p['name'] !== $name): ?><span class="badge text-bg-light border ms-2">Existing name: <?= e($p['name']) ?></span><?php endif; ?></h3>
@@ -619,6 +691,21 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Configure one semester (First/Sec
                             </select>
                         </div>
                     </div>
+                    <div class="row g-2 mt-1">
+                        <div class="col-md-4">
+                            <label class="form-label" for="period_<?= e($k) ?>_permit_validity_start_date">QR Scanning Starts <span class="text-muted fw-normal">(optional)</span></label>
+                            <input class="form-control<?= isset($errors['period_' . $k . '_permit_validity_start_date']) ? ' is-invalid' : '' ?>" id="period_<?= e($k) ?>_permit_validity_start_date" type="date" name="period[<?= e($k) ?>][permit_validity_start_date]" value="<?= e($p['permit_validity_start_date']) ?>">
+                            <?= adminFieldError($errors, 'period_' . $k . '_permit_validity_start_date') ?>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="period_<?= e($k) ?>_permit_validity_end_date">QR Scanning Ends <span class="text-muted fw-normal">(optional)</span></label>
+                            <input class="form-control<?= isset($errors['period_' . $k . '_permit_validity_end_date']) ? ' is-invalid' : '' ?>" id="period_<?= e($k) ?>_permit_validity_end_date" type="date" name="period[<?= e($k) ?>][permit_validity_end_date]" value="<?= e($p['permit_validity_end_date']) ?>">
+                            <?= adminFieldError($errors, 'period_' . $k . '_permit_validity_end_date') ?>
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end">
+                            <p class="form-text mb-2">Leave both blank to use each permit's issue and expiry dates. Set both to restrict scanning to a specific window.</p>
+                        </div>
+                    </div>
                 </div>
             <?php endforeach; ?>
         </div>
@@ -628,7 +715,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Configure one semester (First/Sec
         <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
             <div>
                 <h2 class="h5 mb-0">Section 3 - Fee Schedules (per examination period)</h2>
-                <p class="small text-muted mb-0">Existing rows are loaded for editing (amount/scope/status changes are saved to that row). New rows are inserted. Copy Prelim resets IDs so copied rows become new rows for other periods.</p>
+                <p class="small text-muted mb-0">All active programs are pre-filled automatically; enter the amount for each. Use Add Fee Row only for year- or section-specific fees. Existing rows are loaded for editing (amount/scope/status changes are saved to that row). Copy Prelim resets IDs so copied rows become new rows for other periods.</p>
             </div>
             <button class="btn btn-outline-secondary btn-sm" type="submit" name="action" value="copy_fees_all">Copy Prelim Fees to All Periods</button>
         </div>
@@ -762,6 +849,8 @@ function addFeeRow(periodKey) {
     clone.querySelectorAll('select').forEach(function(el) {
         if (el.name.indexOf('[is_active]') !== -1) {
             el.value = '1';
+        } else if (el.name.indexOf('[program_id]') !== -1) {
+            el.value = '0';
         } else {
             el.value = '';
         }

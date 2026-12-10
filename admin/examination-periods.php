@@ -207,7 +207,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage examination periods. Perio
                                 <?php if ($period['permit_validity_start_date'] !== null && $period['permit_validity_end_date'] !== null): ?>
                                     <?= e(adminDate((string) $period['permit_validity_start_date'])) ?> to <?= e(adminDate((string) $period['permit_validity_end_date'])) ?>
                                 <?php else: ?>
-                                    —
+                                    <span class="text-muted">Uses permit issue / expiry dates</span>
                                 <?php endif; ?>
                             </td>
                             <td><?= e((string) $period['assessment_count']) ?></td>

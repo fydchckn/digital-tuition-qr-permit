@@ -199,7 +199,7 @@ class QRService
                 $verdict = 'NOT_FOUND';
                 $message = 'Examination period was not found.';
             } else {
-                $window = self::resolvePeriodWindow($period);
+                $window = self::resolveScanWindow($period, $permit);
                 if (!$window['ok']) {
                     $verdict = 'WRONG_PERIOD';
                     $message = 'Examination period validity window is invalid.';
@@ -213,10 +213,10 @@ class QRService
                         $message = 'QR token does not belong to the selected examination period.';
                     } elseif ($scannedAt < $startTs) {
                         $verdict = 'WRONG_PERIOD';
-                        $message = 'Scan is before the permit validity window.';
+                        $message = 'Scan is before the QR scanning window. Scanning opens on ' . $window['start_date'] . '.';
                     } elseif ($scannedAt > $endTs) {
                         $verdict = 'EXPIRED';
-                        $message = 'Scan is after the permit validity window.';
+                        $message = 'Scan is after the QR scanning window. The window ended on ' . $window['end_date'] . '.';
                     } elseif ($periodStatus !== 'open') {
                         $verdict = 'WRONG_PERIOD';
                         $message = 'Examination period is not open for scanning.';
@@ -387,7 +387,7 @@ class QRService
                 $verdict = 'NOT_FOUND';
                 $message = 'Examination period was not found.';
             } else {
-                $window = self::resolvePeriodWindow($period);
+                $window = self::resolveScanWindow($period, $permit);
                 if (!$window['ok']) {
                     $verdict = 'WRONG_PERIOD';
                     $message = 'Examination period validity window is invalid.';
@@ -401,10 +401,10 @@ class QRService
                         $message = 'Permit does not belong to the selected examination period.';
                     } elseif ($scannedAt < $startTs) {
                         $verdict = 'WRONG_PERIOD';
-                        $message = 'Scan is before the permit validity window.';
+                        $message = 'Scan is before the QR scanning window. Scanning opens on ' . $window['start_date'] . '.';
                     } elseif ($scannedAt > $endTs) {
                         $verdict = 'EXPIRED';
-                        $message = 'Scan is after the permit validity window.';
+                        $message = 'Scan is after the QR scanning window. The window ended on ' . $window['end_date'] . '.';
                     } elseif ($periodStatus !== 'open') {
                         $verdict = 'WRONG_PERIOD';
                         $message = 'Examination period is not open for scanning.';
@@ -695,6 +695,48 @@ class QRService
         if (($permitStart === '') !== ($permitEnd === '')) {
             return ['ok' => false, 'start_date' => null, 'end_date' => null];
         }
+        $dt1 = DateTimeImmutable::createFromFormat('Y-m-d', $start);
+        $dt2 = DateTimeImmutable::createFromFormat('Y-m-d', $end);
+        if ($dt1 === false || $dt1->format('Y-m-d') !== $start || $dt2 === false || $dt2->format('Y-m-d') !== $end || $end < $start) {
+            return ['ok' => false, 'start_date' => null, 'end_date' => null];
+        }
+        return ['ok' => true, 'start_date' => $start, 'end_date' => $end];
+    }
+
+    /**
+     * Resolve the window in which a permit may be scanned.
+     *
+     * Explicit QR scanning dates (permit_validity_start_date/end_date) always
+     * win. When they are not configured, use the permit's own validity:
+     * the date it was issued through its valid_until date. This keeps the
+     * scanner consistent with the permit shown to the student, and avoids
+     * blocking paid permits before the first exam day.
+     *
+     * @param array<string,mixed> $period
+     * @param array<string,mixed>|null $permit
+     * @return array{ok:bool,start_date:?string,end_date:?string}
+     */
+    private static function resolveScanWindow(array $period, ?array $permit = null): array
+    {
+        $permitStart = trim((string) ($period['permit_validity_start_date'] ?? ''));
+        $permitEnd = trim((string) ($period['permit_validity_end_date'] ?? ''));
+
+        if (($permitStart === '') !== ($permitEnd === '')) {
+            return ['ok' => false, 'start_date' => null, 'end_date' => null];
+        }
+
+        if ($permitStart !== '' && $permitEnd !== '') {
+            $start = $permitStart;
+            $end = $permitEnd;
+        } else {
+            $issuedAt = $permit !== null ? trim((string) ($permit['issued_at'] ?? '')) : '';
+            $validUntil = $permit !== null ? trim((string) ($permit['valid_until'] ?? '')) : '';
+            $examStart = trim((string) ($period['exam_start_date'] ?? ''));
+            $examEnd = trim((string) ($period['exam_end_date'] ?? ''));
+            $start = $issuedAt !== '' ? substr($issuedAt, 0, 10) : $examStart;
+            $end = $validUntil !== '' ? substr($validUntil, 0, 10) : $examEnd;
+        }
+
         $dt1 = DateTimeImmutable::createFromFormat('Y-m-d', $start);
         $dt2 = DateTimeImmutable::createFromFormat('Y-m-d', $end);
         if ($dt1 === false || $dt1->format('Y-m-d') !== $start || $dt2 === false || $dt2->format('Y-m-d') !== $end || $end < $start) {
