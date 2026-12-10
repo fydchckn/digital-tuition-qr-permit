@@ -63,6 +63,19 @@ if ($statusFilter !== '' && in_array($statusFilter, statusValues(), true)) {
     $params['status'] = $statusFilter;
 }
 
+$sortAllowed = [
+    'name' => 'u.full_name',
+    'student_number' => 'sp.student_number',
+    'program' => 'p.code',
+    'year_level' => 'sp.year_level',
+    'section' => 'sp.section',
+    'status' => "CASE u.status WHEN 'active' THEN 1 WHEN 'inactive' THEN 2 WHEN 'suspended' THEN 3 ELSE 99 END",
+    'created' => 'u.created_at',
+];
+$sortState = adminSortState($sortAllowed, 'name', 'asc');
+$sort = $sortState['sort'];
+$dir = $sortState['dir'];
+
 $sql = 'SELECT u.id, u.full_name, u.username, u.email, u.status,
                sp.id AS profile_id, sp.student_number, sp.year_level, sp.section,
                p.code AS program_code, p.name AS program_name
@@ -70,7 +83,7 @@ $sql = 'SELECT u.id, u.full_name, u.username, u.email, u.status,
         LEFT JOIN student_profiles sp ON sp.user_id = u.id
         LEFT JOIN programs p ON p.id = sp.program_id
         WHERE ' . implode(' AND ', $where) . '
-        ORDER BY u.full_name, u.id
+        ORDER BY ' . adminOrderBySql($sortAllowed, $sort, $dir, 'u.id ASC') . '
         LIMIT 200';
 
 $statement = $pdo->prepare($sql);
@@ -84,8 +97,11 @@ $queryString = http_build_query([
     'q'          => $search,
     'program_id' => $programFilter > 0 ? $programFilter : '',
     'status'     => $statusFilter,
+    'sort'       => $sort,
+    'dir'        => $dir,
 ]);
 $listUrl = 'students.php' . ($queryString !== '' ? '?' . $queryString : '');
+$sortParams = ['q' => $search, 'program_id' => $programFilter > 0 ? $programFilter : '', 'status' => $statusFilter];
 
 adminLayoutStart($pageTitle, $activeAdminNav, 'Search student accounts and maintain their academic profile details.');
 ?>
@@ -137,11 +153,11 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Search student accounts and maint
         <table class="table table-hover align-middle mb-0">
             <thead>
                 <tr>
-                    <th scope="col">Student</th>
-                    <th scope="col">Student No.</th>
-                    <th scope="col">Program</th>
-                    <th scope="col">Year / Section</th>
-                    <th scope="col">Account</th>
+                    <th scope="col"><?= adminSortTh('Student', 'name', $sort, $dir, $sortParams) ?></th>
+                    <th scope="col"><?= adminSortTh('Student No.', 'student_number', $sort, $dir, $sortParams) ?></th>
+                    <th scope="col"><?= adminSortTh('Program', 'program', $sort, $dir, $sortParams) ?></th>
+                    <th scope="col"><?= adminSortTh('Year / Section', 'year_level', $sort, $dir, $sortParams) ?></th>
+                    <th scope="col"><?= adminSortTh('Account', 'status', $sort, $dir, $sortParams) ?></th>
                     <th scope="col" class="text-end">Actions</th>
                 </tr>
             </thead>

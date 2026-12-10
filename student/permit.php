@@ -33,6 +33,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Invalid session token. Please refresh and try again.';
     } elseif ($profile === null) {
         $errors[] = 'No student profile is linked to this account.';
+    } elseif ($action === 'issue_and_generate_qr') {
+        $selectedAssessmentId = (int) ($_POST['assessment_id'] ?? 0);
+        $ownStmt = $pdo->prepare('SELECT id, student_id FROM assessments WHERE id = :id AND student_id = :student_id LIMIT 1');
+        $ownStmt->execute(['id' => $selectedAssessmentId, 'student_id' => (int) $profile['id']]);
+        $ownedAssessment = $ownStmt->fetch();
+        if ($ownedAssessment === false) {
+            $errors[] = 'Assessment not found or you do not have access to it.';
+        } else {
+            $issue = PermitService::issuePermit($pdo, $selectedAssessmentId, (int) ($user['id'] ?? 0), null, null);
+            $permitRow = is_array($issue['permit'] ?? null) ? $issue['permit'] : null;
+            $issuedPermitId = (int) ($permitRow['id'] ?? 0);
+            if (empty($issue['ok']) || $issuedPermitId <= 0) {
+                $reasons = is_array($issue['reasons'] ?? null) ? $issue['reasons'] : [];
+                $errors[] = (string) ($issue['message'] ?? 'Unable to issue permit.');
+                foreach ($reasons as $reason) {
+                    $r = trim((string) $reason);
+                    if ($r !== '' && $r !== (string) ($issue['message'] ?? '')) { $errors[] = $r; }
+                }
+            } else {
+                $activeStmt = $pdo->prepare("SELECT id, expires_at FROM qr_tokens WHERE permit_id = :permit_id AND status = 'active' AND expires_at > UTC_TIMESTAMP() ORDER BY id DESC LIMIT 1");
+                $activeStmt->execute(['permit_id' => $issuedPermitId]);
+                $activeToken = $activeStmt->fetch();
+                $regen = (string) ($_POST['regenerate'] ?? '') === '1';
+                if ($activeToken !== false && !$regen) {
+                    $messages[] = (string) ($issue['message'] ?? 'Permit is available.');
+                    $errors[] = 'An active QR token already exists. The raw QR is shown only once when generated. If you lost it, use "Regenerate QR" (this invalidates the previous active token).';
+                } else {
+                    $result = QRService::generateTokenForPermit($pdo, $issuedPermitId, (int) ($user['id'] ?? 0));
+                    if (!empty($result['ok']) && !empty($result['raw_token'])) {
+                        $generatedToken = (string) $result['raw_token'];
+                        $generatedPermit = $permitRow;
+                        $messages[] = 'Permit is ready. QR token generated. This raw QR token is shown only once. Save or screenshot it now. Regenerating later will invalidate this token.';
+                    } else {
+                        $errors[] = (string) ($result['message'] ?? 'Permit was issued but QR token could not be generated.');
+                    }
+                }
+            }
+        }
     } elseif ($action !== 'generate_qr') {
         $errors[] = 'Invalid action.';
     } elseif ($permitId <= 0) {
@@ -205,7 +243,7 @@ require __DIR__ . '/../includes/header.php';
                         </div>
                     </div>
                     <p class="text-secondary">Present this QR code to the proctor on exam day. The QR contains a secure verification token (not your permit number). The token is not shown as text.</p>
-                    <p class="small text-secondary mb-1">This same QR permit can be used for <strong>different exam sessions</strong> in the same period, but it can be scanned successfully only <strong>once per session</strong> (e.g., Mathematics once, Programming once).</p>
+                    <p class="small text-secondary mb-1">This same QR permit is verified for the selected <strong>examination period</strong>. It can be scanned successfully only <strong>once per examination period</strong>. It may be scanned again in a different examination period when you are eligible.</p>
                     <p class="small text-danger mb-0">
                         <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
                         If you regenerate the QR, the previous active QR token is invalidated.
@@ -350,9 +388,20 @@ require __DIR__ . '/../includes/header.php';
                         <?php elseif (($selected['assessment_status'] ?? '') === 'partial'): ?>
                             You are partially paid.
                         <?php endif; ?>
-                        Permits are issued by authorized staff only.
+                        <?php if (empty($eligibility['eligible'])): ?>Permits can be generated only when eligibility requirements are met.<?php endif; ?>
                     </span>
                 </div>
+                <?php if (!empty($eligibility['eligible'])): ?>
+                    <form method="post" action="<?= h(appUrl('student/permit.php?assessment_id=' . urlencode((string) $selected['id']))) ?>" data-confirm="Generate your exam permit QR now? The raw QR token will be shown only once." data-confirm-title="Generate QR Permit" data-confirm-ok="Generate QR" data-confirm-variant="btn-primary">
+                        <input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>">
+                        <input type="hidden" name="action" value="issue_and_generate_qr">
+                        <input type="hidden" name="assessment_id" value="<?= h((string) $selected['id']) ?>">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-qr-code" aria-hidden="true"></i>
+                            Generate QR Permit
+                        </button>
+                    </form>
+                <?php endif; ?>
             <?php elseif ((string) $selected['permit_status'] !== 'issued'): ?>
                 <div class="alert alert-warning app-alert mb-0" role="alert">
                     <i class="bi bi-exclamation-triangle-fill app-alert-icon" aria-hidden="true"></i>

@@ -63,12 +63,23 @@ if ($statusFilter !== '' && in_array($statusFilter, statusValues(), true)) {
     $params['status'] = $statusFilter;
 }
 
+$sortAllowed = [
+    'name' => 'u.full_name',
+    'employee_number' => 'sf.employee_number',
+    'role' => 'u.role',
+    'status' => "CASE u.status WHEN 'active' THEN 1 WHEN 'inactive' THEN 2 WHEN 'suspended' THEN 3 ELSE 99 END",
+    'last_login' => 'u.last_login_at',
+];
+$sortState = adminSortState($sortAllowed, 'name', 'asc');
+$sort = $sortState['sort'];
+$dir = $sortState['dir'];
+
 $sql = 'SELECT u.id, u.full_name, u.username, u.email, u.role, u.status, u.last_login_at,
                sf.id AS profile_id, sf.employee_number, sf.position, sf.department
         FROM users u
         LEFT JOIN staff_profiles sf ON sf.user_id = u.id
         WHERE ' . implode(' AND ', $where) . '
-        ORDER BY u.full_name, u.id
+        ORDER BY ' . adminOrderBySql($sortAllowed, $sort, $dir, 'u.id ASC') . '
         LIMIT 200';
 
 $statement = $pdo->prepare($sql);
@@ -81,8 +92,11 @@ $queryString = http_build_query([
     'q'      => $search,
     'role'   => $roleFilter,
     'status' => $statusFilter,
+    'sort'   => $sort,
+    'dir'    => $dir,
 ]);
 $listUrl = 'staff.php' . ($queryString !== '' ? '?' . $queryString : '');
+$sortParams = ['q' => $search, 'role' => $roleFilter, 'status' => $statusFilter];
 
 adminLayoutStart($pageTitle, $activeAdminNav, 'Maintain teacher and administrator accounts and profiles.');
 ?>
@@ -131,11 +145,11 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Maintain teacher and administrato
         <table class="table table-hover align-middle mb-0">
             <thead>
                 <tr>
-                    <th scope="col">Name</th>
-                    <th scope="col">Employee No.</th>
+                    <th scope="col"><?= adminSortTh('Name', 'name', $sort, $dir, $sortParams) ?></th>
+                    <th scope="col"><?= adminSortTh('Employee No.', 'employee_number', $sort, $dir, $sortParams) ?></th>
                     <th scope="col">Position / Department</th>
-                    <th scope="col">Role</th>
-                    <th scope="col">Status</th>
+                    <th scope="col"><?= adminSortTh('Role', 'role', $sort, $dir, $sortParams) ?></th>
+                    <th scope="col"><?= adminSortTh('Status', 'status', $sort, $dir, $sortParams) ?></th>
                     <th scope="col" class="text-end">Actions</th>
                 </tr>
             </thead>

@@ -73,14 +73,26 @@ if (isAdminPost()) {
     redirectAdmin('programs.php');
 }
 
+$sortAllowed = [
+    'code' => 'p.code',
+    'name' => 'p.name',
+    'status' => "CASE WHEN p.is_active = 1 THEN 1 ELSE 2 END",
+    'students' => 'COUNT(sp.id)',
+    'created' => 'p.created_at',
+];
+$sortState = adminSortState($sortAllowed, 'code', 'asc');
+$sort = $sortState['sort'];
+$dir = $sortState['dir'];
+$orderBy = adminOrderBySql($sortAllowed, $sort, $dir, 'p.id ASC');
 $programs = $pdo->query(
     'SELECT p.id, p.code, p.name, p.description, p.is_active, p.created_at,
             COUNT(sp.id) AS student_count
      FROM programs p
      LEFT JOIN student_profiles sp ON sp.program_id = p.id
      GROUP BY p.id, p.code, p.name, p.description, p.is_active, p.created_at
-     ORDER BY p.is_active DESC, p.code'
+     ORDER BY ' . $orderBy
 )->fetchAll();
+$sortParams = [];
 
 $selectedProgramId = (int) ($_GET['program_id'] ?? 0);
 
@@ -150,10 +162,10 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Programs are stored in their own 
         <table class="table table-hover align-middle mb-0">
             <thead>
                 <tr>
-                    <th scope="col">Code</th>
-                    <th scope="col">Program</th>
-                    <th scope="col">Students</th>
-                    <th scope="col">Status</th>
+                    <th scope="col"><?= adminSortTh('Code', 'code', $sort, $dir, $sortParams) ?></th>
+                    <th scope="col"><?= adminSortTh('Program', 'name', $sort, $dir, $sortParams) ?></th>
+                    <th scope="col"><?= adminSortTh('Students', 'students', $sort, $dir, $sortParams) ?></th>
+                    <th scope="col"><?= adminSortTh('Status', 'status', $sort, $dir, $sortParams) ?></th>
                     <th scope="col" class="text-end">Actions</th>
                 </tr>
             </thead>

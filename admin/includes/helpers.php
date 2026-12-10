@@ -1713,3 +1713,67 @@ function examSessionLabel(array $row): string
     }
     return $label;
 }
+
+
+/**
+ * Resolve sort state from GET params using an allowlist.
+ * @param array<string,string|array{asc:string,desc:string}> $allowed
+ * @return array{sort:string,dir:string}
+ */
+function adminSortState(array $allowed, string $defaultSort, string $defaultDir = 'asc'): array
+{
+    $sort = adminInput($_GET, 'sort');
+    $dir = strtolower(adminInput($_GET, 'dir'));
+    if (!isset($allowed[$sort])) {
+        $sort = $defaultSort;
+    }
+    if (!in_array($dir, ['asc', 'desc'], true)) {
+        $dir = $defaultDir;
+    }
+    if (!isset($allowed[$sort])) {
+        // fallback to first key
+        $keys = array_keys($allowed);
+        $sort = $keys[0] ?? $defaultSort;
+    }
+    return ['sort' => $sort, 'dir' => $dir];
+}
+
+/**
+ * Build ORDER BY SQL from allowlist.
+ * @param array<string,string|array{asc:string,desc:string}> $allowed
+ */
+function adminOrderBySql(array $allowed, string $sort, string $dir, string $tieBreaker = ''): string
+{
+    $expr = $allowed[$sort] ?? reset($allowed);
+    if (is_array($expr)) {
+        $sql = $dir === 'desc' ? $expr['desc'] : $expr['asc'];
+    } else {
+        $direction = $dir === 'desc' ? 'DESC' : 'ASC';
+        $sql = $expr . ' ' . $direction;
+    }
+    if ($tieBreaker !== '') {
+        $sql .= ', ' . $tieBreaker;
+    }
+    return $sql;
+}
+
+/**
+ * Render a sortable table header link.
+ * @param array<string,scalar|null> $params
+ */
+function adminSortTh(string $label, string $key, string $currentSort, string $currentDir, array $params, string $defaultDir = 'asc'): string
+{
+    $nextDir = ($currentSort === $key && $currentDir === 'asc') ? 'desc' : (($currentSort === $key && $currentDir === 'desc') ? 'asc' : $defaultDir);
+    $params['sort'] = $key;
+    $params['dir'] = $nextDir;
+    $url = '?' . http_build_query($params);
+    $indicator = '';
+    $aria = 'none';
+    if ($currentSort === $key) {
+        $indicator = $currentDir === 'asc' ? ' <i class="bi bi-caret-up-fill" aria-hidden="true"></i>' : ' <i class="bi bi-caret-down-fill" aria-hidden="true"></i>';
+        $aria = $currentDir === 'asc' ? 'ascending' : 'descending';
+    } else {
+        $indicator = ' <i class="bi bi-arrow-down-up text-muted" aria-hidden="true"></i>';
+    }
+    return '<a class="text-decoration-none text-reset d-inline-flex align-items-center gap-1" href="' . e($url) . '" aria-sort="' . e($aria) . '">' . e($label) . $indicator . '</a>';
+}

@@ -55,6 +55,19 @@ if ($statusFilter !== '' && in_array($statusFilter, statusValues(), true)) {
     $params['status'] = $statusFilter;
 }
 
+$sortAllowed = [
+    'name' => 'u.full_name',
+    'username' => 'u.username',
+    'email' => 'u.email',
+    'role' => 'u.role',
+    'status' => "CASE u.status WHEN 'active' THEN 1 WHEN 'inactive' THEN 2 WHEN 'suspended' THEN 3 ELSE 99 END",
+    'last_login' => 'u.last_login_at',
+    'created' => 'u.created_at',
+];
+$sortState = adminSortState($sortAllowed, 'created', 'desc');
+$sort = $sortState['sort'];
+$dir = $sortState['dir'];
+
 $sql = 'SELECT u.id, u.full_name, u.username, u.email, u.role, u.status, u.last_login_at, u.created_at
         FROM users u';
 
@@ -62,7 +75,7 @@ if ($where !== []) {
     $sql .= ' WHERE ' . implode(' AND ', $where);
 }
 
-$sql .= ' ORDER BY u.created_at DESC, u.id DESC LIMIT 200';
+$sql .= ' ORDER BY ' . adminOrderBySql($sortAllowed, $sort, $dir, 'u.id DESC') . ' LIMIT 200';
 
 $statement = $pdo->prepare($sql);
 $statement->execute($params);
@@ -74,8 +87,11 @@ $queryString = http_build_query([
     'q'      => $search,
     'role'   => $roleFilter,
     'status' => $statusFilter,
+    'sort'   => $sort,
+    'dir'    => $dir,
 ]);
 $listUrl = 'users.php' . ($queryString !== '' ? '?' . $queryString : '');
+$sortParams = ['q' => $search, 'role' => $roleFilter, 'status' => $statusFilter];
 
 adminLayoutStart($pageTitle, $activeAdminNav, 'View, search, create, edit, and activate or deactivate user accounts.');
 ?>
@@ -124,12 +140,12 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'View, search, create, edit, and a
         <table class="table table-hover align-middle mb-0">
             <thead>
                 <tr>
-                    <th scope="col">Name</th>
-                    <th scope="col">Username</th>
-                    <th scope="col">Email</th>
-                    <th scope="col">Role</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Last Login</th>
+                    <th scope="col"><?= adminSortTh('Name', 'name', $sort, $dir, $sortParams) ?></th>
+                    <th scope="col"><?= adminSortTh('Username', 'username', $sort, $dir, $sortParams) ?></th>
+                    <th scope="col"><?= adminSortTh('Email', 'email', $sort, $dir, $sortParams) ?></th>
+                    <th scope="col"><?= adminSortTh('Role', 'role', $sort, $dir, $sortParams) ?></th>
+                    <th scope="col"><?= adminSortTh('Status', 'status', $sort, $dir, $sortParams) ?></th>
+                    <th scope="col"><?= adminSortTh('Last Login', 'last_login', $sort, $dir, $sortParams) ?></th>
                     <th scope="col" class="text-end">Actions</th>
                 </tr>
             </thead>

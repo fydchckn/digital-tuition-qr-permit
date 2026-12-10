@@ -159,6 +159,36 @@ foreach ($periods as $p) {
 }
 
 $sessions = $selectedPeriodId > 0 ? examSessionsForPeriod($pdo, $selectedPeriodId, false) : [];
+$sessionSortAllowed = ['session' => 'session_name', 'date' => 'exam_date', 'status' => 'is_active'];
+$sessionSortState = adminSortState($sessionSortAllowed, 'date', 'asc');
+$sessionSort = $sessionSortState['sort'];
+$sessionDir = $sessionSortState['dir'];
+if (!empty($sessions)) {
+    usort($sessions, static function (array $a, array $b) use ($sessionSort, $sessionDir): int {
+        $cmp = 0;
+        if ($sessionSort === 'session') {
+            $cmp = strcasecmp((string) ($a['session_name'] ?? ''), (string) ($b['session_name'] ?? ''));
+        } elseif ($sessionSort === 'status') {
+            // Active(1) first asc, Inactive(0) second
+            $av = ((int) ($a['is_active'] ?? 0) === 1) ? 1 : 2;
+            $bv = ((int) ($b['is_active'] ?? 0) === 1) ? 1 : 2;
+            $cmp = $av <=> $bv;
+        } else { // date
+            $ad = (string) ($a['exam_date'] ?? '');
+            $bd = (string) ($b['exam_date'] ?? '');
+            if ($ad === $bd) $cmp = 0;
+            elseif ($ad === '') $cmp = 1;
+            elseif ($bd === '') $cmp = -1;
+            else $cmp = strcmp($ad, $bd);
+        }
+        if ($cmp === 0) {
+            $cmp = strcmp((string) ($a['start_time'] ?? ''), (string) ($b['start_time'] ?? ''));
+        }
+        if ($cmp === 0) $cmp = ((int) ($a['id'] ?? 0)) <=> ((int) ($b['id'] ?? 0));
+        return $sessionDir === 'desc' ? -$cmp : $cmp;
+    });
+}
+$sessionSortParams = ['period_id' => $selectedPeriodId];
 
 $pageTitle = 'Exam Sessions';
 $activeAdminNav = 'exam_sessions';
@@ -245,7 +275,13 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage individual subject/exam se
                 <?php else: ?>
                     <div class="table-responsive">
                         <table class="table table-sm align-middle mb-0">
-                            <thead><tr><th>Session</th><th>Date</th><th>Time</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+                            <thead><tr>
+                                <th><?= adminSortTh('Session', 'session', $sessionSort, $sessionDir, $sessionSortParams) ?></th>
+                                <th><?= adminSortTh('Date', 'date', $sessionSort, $sessionDir, $sessionSortParams) ?></th>
+                                <th>Time</th>
+                                <th><?= adminSortTh('Status', 'status', $sessionSort, $sessionDir, $sessionSortParams) ?></th>
+                                <th class="text-end">Action</th>
+                            </tr></thead>
                             <tbody>
                                 <?php foreach ($sessions as $s): ?>
                                     <tr>

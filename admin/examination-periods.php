@@ -92,6 +92,18 @@ if ($termFilter !== '' && in_array($termFilter, semesterValues(), true)) {
     $params['semester'] = $termFilter;
 }
 
+$sortAllowed = [
+    'name' => 'ep.name',
+    'school_year' => 'ep.school_year',
+    'exam_start' => 'ep.exam_start_date',
+    'exam_end' => 'ep.exam_end_date',
+    'status' => "CASE ep.status WHEN 'draft' THEN 1 WHEN 'open' THEN 2 WHEN 'closed' THEN 3 WHEN 'completed' THEN 4 ELSE 99 END",
+    'assessments' => 'COUNT(a.id)',
+];
+$sortState = adminSortState($sortAllowed, 'exam_start', 'desc');
+$sort = $sortState['sort'];
+$dir = $sortState['dir'];
+
 $sql = 'SELECT ep.id, ep.name, ep.school_year, ep.semester, ep.assessment_due_date, ep.payment_cutoff_date,
                ep.exam_start_date, ep.exam_end_date, ep.permit_validity_start_date, ep.permit_validity_end_date, ep.status,
                COUNT(a.id) AS assessment_count
@@ -104,7 +116,7 @@ if ($where !== []) {
 
 $sql .= ' GROUP BY ep.id, ep.name, ep.school_year, ep.semester, ep.assessment_due_date, ep.payment_cutoff_date,
                  ep.exam_start_date, ep.exam_end_date, ep.permit_validity_start_date, ep.permit_validity_end_date, ep.status
-          ORDER BY ep.exam_start_date DESC, ep.id DESC
+          ORDER BY ' . adminOrderBySql($sortAllowed, $sort, $dir, 'ep.id DESC') . '
           LIMIT 200';
 
 $statement = $pdo->prepare($sql);
@@ -113,6 +125,7 @@ $periods = $statement->fetchAll();
 
 $pageTitle = 'Examination Periods';
 $activeAdminNav = 'periods';
+$sortParams = ['q' => $search, 'school_year' => $yearFilter, 'semester' => $termFilter, 'status' => $statusFilter];
 
 adminLayoutStart($pageTitle, $activeAdminNav, 'Manage examination periods. Periods with assessments or financial records are never deleted.');
 ?>
@@ -163,12 +176,12 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage examination periods. Perio
         <table class="table table-hover align-middle mb-0">
             <thead>
                 <tr>
-                    <th scope="col">Period</th>
-                    <th scope="col">School Year / Term</th>
-                    <th scope="col">Exam Dates</th>
+                    <th scope="col"><?= adminSortTh('Period', 'name', $sort, $dir, $sortParams) ?></th>
+                    <th scope="col"><?= adminSortTh('School Year / Term', 'school_year', $sort, $dir, $sortParams) ?></th>
+                    <th scope="col"><?= adminSortTh('Exam Dates', 'exam_start', $sort, $dir, $sortParams) ?></th>
                     <th scope="col">QR Scan Window</th>
-                    <th scope="col">Assessments</th>
-                    <th scope="col">Status</th>
+                    <th scope="col"><?= adminSortTh('Assessments', 'assessments', $sort, $dir, $sortParams) ?></th>
+                    <th scope="col"><?= adminSortTh('Status', 'status', $sort, $dir, $sortParams) ?></th>
                     <th scope="col" class="text-end">Actions</th>
                 </tr>
             </thead>

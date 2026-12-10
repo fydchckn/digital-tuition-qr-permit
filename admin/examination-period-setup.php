@@ -578,11 +578,13 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Configure one semester (First/Sec
                     <label class="form-label" for="semester_start_date">Semester Start Date</label>
                     <input class="<?= e(adminFieldClass($errors, 'semester_start_date')) ?>" id="semester_start_date" name="semester_start_date" type="date" required value="<?= e($semesterValues['semester_start_date']) ?>">
                     <?= adminFieldError($errors, 'semester_start_date') ?>
+                    <div class="invalid-feedback js-date-warning" id="warn_semester_start_date"></div>
                 </div>
                 <div class="col-md-3">
                     <label class="form-label" for="semester_end_date">Semester End Date</label>
                     <input class="<?= e(adminFieldClass($errors, 'semester_end_date')) ?>" id="semester_end_date" name="semester_end_date" type="date" required value="<?= e($semesterValues['semester_end_date']) ?>">
                     <?= adminFieldError($errors, 'semester_end_date') ?>
+                    <div class="invalid-feedback js-date-warning" id="warn_semester_end_date"></div>
                 </div>
             </div>
         </div>
@@ -1139,6 +1141,68 @@ function updateRemoveButtons(periodKey) {
     });
     validateAll(null, null);
 
+    // Semester start/end validation (prevent reversed dates).
+    function getSemesterInput(role) {
+        return document.getElementById(role === 'start' ? 'semester_start_date' : 'semester_end_date');
+    }
+    function getSemesterWarn(role) {
+        return document.getElementById(role === 'start' ? 'warn_semester_start_date' : 'warn_semester_end_date');
+    }
+    function showSemWarning(role, msg) {
+        var input = getSemesterInput(role);
+        var warn = getSemesterWarn(role);
+        if (!input || !warn) return;
+        input.classList.add('is-invalid');
+        warn.textContent = msg;
+        warn.style.display = 'block';
+    }
+    function clearSemWarning(role) {
+        var input = getSemesterInput(role);
+        var warn = getSemesterWarn(role);
+        if (!input || !warn) return;
+        if (warn.textContent) { warn.textContent = ''; warn.style.display = ''; }
+        if (input.classList.contains('is-invalid')) input.classList.remove('is-invalid');
+    }
+    function validateSemesterDates(changedRole) {
+        var startInput = getSemesterInput('start');
+        var endInput = getSemesterInput('end');
+        if (!startInput || !endInput) return;
+        var s = parseDate(startInput.value);
+        var eDate = parseDate(endInput.value);
+
+        if (startInput.value) endInput.min = startInput.value; else endInput.removeAttribute('min');
+
+        if (endInput.value !== '') delete endInput.dataset.rejectedMsg;
+        clearSemWarning('start');
+        clearSemWarning('end');
+
+        if (s && eDate && compare(eDate, s) < 0) {
+            var msg = 'Semester end date must be on or after the semester start date.';
+            if (changedRole === 'start') {
+                // keep end value, warn on end (same pattern as period start-change)
+                showSemWarning('end', msg);
+            } else if (changedRole === 'end') {
+                // reject invalid end selection
+                endInput.dataset.rejectedMsg = msg;
+                showSemWarning('end', msg);
+                endInput.value = '';
+            } else {
+                showSemWarning('end', msg);
+            }
+        } else if (changedRole === 'end' && !endInput.value && endInput.dataset.rejectedMsg) {
+            showSemWarning('end', endInput.dataset.rejectedMsg);
+        } else {
+            delete endInput.dataset.rejectedMsg;
+        }
+    }
+
+    ['start', 'end'].forEach(function (role) {
+        var input = getSemesterInput(role);
+        if (!input) return;
+        input.addEventListener('change', function () { validateSemesterDates(role); });
+    });
+    validateSemesterDates(null);
+
     // Prevent form submission when date validation has blocking errors.
     var form = document.querySelector('form.admin-page-body form, form');
     // The page's main form is the first form? Actually there are multiple forms (logout is in layout; main is the setup form).
@@ -1147,6 +1211,7 @@ function updateRemoveButtons(periodKey) {
     if (mainForm) {
         mainForm.addEventListener('submit', function (e) {
             validateAll(null, null);
+            validateSemesterDates(null);
             var hasInvalid = false;
             periodOrder.forEach(function (key) {
                 ['start', 'end'].forEach(function (role) {
@@ -1158,9 +1223,14 @@ function updateRemoveButtons(periodKey) {
                     }
                 });
             });
+            ['start','end'].forEach(function (role) {
+                var input = getSemesterInput(role);
+                var warn = getSemesterWarn(role);
+                if (input && warn && warn.textContent) hasInvalid = true;
+            });
             if (hasInvalid) {
                 e.preventDefault();
-                var first = mainForm.querySelector('input.is-invalid[data-period-key]');
+                var first = mainForm.querySelector('input.is-invalid[data-period-key], #semester_start_date.is-invalid, #semester_end_date.is-invalid');
                 if (first) { first.focus(); }
             }
         });

@@ -98,7 +98,7 @@ require __DIR__ . '/includes/header.php';
                         Your tuition records and exam permits, in one secure place.
                     </h2>
                     <p class="auth-panel-lead">
-                        Sign in to view assessments, settle balances, download receipts,
+                        Log in to view assessments, settle balances, download receipts,
                         and present a verified QR exam permit.
                     </p>
 
@@ -128,7 +128,7 @@ require __DIR__ . '/includes/header.php';
         <div class="col-lg-6">
             <div class="auth-form-panel h-100">
                 <p class="auth-form-eyebrow">Secure Access</p>
-                <h1 class="auth-form-title">Sign in</h1>
+                <h1 class="auth-form-title">Login</h1>
                 <p class="auth-form-subtitle">Use your registered username or email address.</p>
 
                 <?php if ($infoMessage !== ''): ?>
@@ -186,7 +186,7 @@ require __DIR__ . '/includes/header.php';
 
                     <button type="submit" class="btn btn-primary w-100">
                         <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
-                        Sign in
+                        Login
                     </button>
                 </form>
 

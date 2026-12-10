@@ -8,6 +8,20 @@ require_once __DIR__ . '/includes/layout.php';
 
 $pdo = getDatabaseConnection();
 
+$sortAllowed = [
+    'created' => 'p.created_at',
+    'paid_at' => 'p.paid_at',
+    'amount' => 'p.amount',
+    'student' => 'u.full_name',
+    'status' => "CASE p.status WHEN 'pending' THEN 1 WHEN 'partial' THEN 2 WHEN 'confirmed' THEN 3 WHEN 'paid' THEN 3 WHEN 'failed' THEN 4 WHEN 'voided' THEN 5 WHEN 'cancelled' THEN 5 WHEN 'refunded' THEN 6 ELSE 99 END",
+    'method' => 'p.payment_method',
+    'reference' => 'p.provider_reference',
+];
+$sortState = adminSortState($sortAllowed, 'created', 'desc');
+$sort = $sortState['sort'];
+$dir = $sortState['dir'];
+$orderBy = adminOrderBySql($sortAllowed, $sort, $dir, 'p.id DESC');
+
 $stmt = $pdo->query(
     "SELECT p.id, p.assessment_id, p.amount, p.currency_code, p.payment_method, p.provider, p.provider_reference, p.status, p.payment_source, p.created_at, p.paid_at, p.remarks,
             a.amount_due, a.status AS assessment_status,
@@ -21,12 +35,13 @@ $stmt = $pdo->query(
      INNER JOIN users u ON u.id = sp.user_id
      WHERE p.payment_source = 'gateway'
        AND p.payment_method IN ('gcash','maya')
-     ORDER BY p.created_at DESC, p.id DESC
+     ORDER BY $orderBy
      LIMIT 200"
 );
 $payments = $stmt->fetchAll();
 
 $pageTitle = 'Simulated Payment Monitoring';
+$sortParams = [];
 $activeAdminNav = 'payment_simulations';
 adminLayoutStart($pageTitle, $activeAdminNav, 'Read-only monitoring of local simulated GCash/Maya payments. Student simulations are processed automatically; no manual approval is required.');
 ?>
@@ -47,14 +62,14 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Read-only monitoring of local sim
         <table class="table table-sm align-middle mb-0">
             <thead>
                 <tr>
-                    <th>Reference</th>
-                    <th>Student</th>
+                    <th><?= adminSortTh('Reference', 'reference', $sort, $dir, $sortParams) ?></th>
+                    <th><?= adminSortTh('Student', 'student', $sort, $dir, $sortParams) ?></th>
                     <th>Assessment</th>
-                    <th>Method</th>
-                    <th class="text-end">Amount</th>
-                    <th>Created</th>
-                    <th>Paid At</th>
-                    <th>Status</th>
+                    <th><?= adminSortTh('Method', 'method', $sort, $dir, $sortParams) ?></th>
+                    <th class="text-end"><?= adminSortTh('Amount', 'amount', $sort, $dir, $sortParams) ?></th>
+                    <th><?= adminSortTh('Created', 'created', $sort, $dir, $sortParams) ?></th>
+                    <th><?= adminSortTh('Paid At', 'paid_at', $sort, $dir, $sortParams) ?></th>
+                    <th><?= adminSortTh('Status', 'status', $sort, $dir, $sortParams) ?></th>
                 </tr>
             </thead>
             <tbody>

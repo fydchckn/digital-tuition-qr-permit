@@ -21,7 +21,6 @@ if (!in_array($scanMode, ['camera', 'manual'], true)) {
 }
 
 $selectedPeriodId = (int) ($_POST['examination_period_id'] ?? $_GET['period_id'] ?? 0);
-$selectedSessionId = (int) ($_POST['exam_session_id'] ?? $_GET['session_id'] ?? 0);
 
 function h(?string $value): string {
     return e($value);
@@ -48,22 +47,10 @@ $periodsStmt = $pdo->query(
 );
 $periods = $periodsStmt->fetchAll();
 
-$sessions = [];
-if ($selectedPeriodId > 0) {
-    $sessStmt = $pdo->prepare(
-        'SELECT id, session_name, exam_date, start_time, end_time, is_active
-         FROM exam_sessions
-         WHERE examination_period_id = :pid
-         ORDER BY is_active DESC, exam_date ASC, start_time ASC, session_name ASC, id ASC'
-    );
-    $sessStmt->execute(['pid' => $selectedPeriodId]);
-    $sessions = $sessStmt->fetchAll();
-}
-
-$selectedSessionName = null;
-foreach ($sessions as $sess) {
-    if ((int) $sess['id'] === $selectedSessionId) {
-        $selectedSessionName = (string) $sess['session_name'];
+$selectedPeriodName = null;
+foreach ($periods as $p) {
+    if ((int) $p['id'] === $selectedPeriodId) {
+        $selectedPeriodName = (string) $p['name'];
         break;
     }
 }
@@ -76,8 +63,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Invalid session token. Please refresh and try again.';
     } elseif ($selectedPeriodId <= 0) {
         $errors[] = 'Please select an examination period.';
-    } elseif ($selectedSessionId <= 0) {
-        $errors[] = 'Please select the exam session (subject) before scanning.';
     } elseif ($tokenInput === '') {
         $errors[] = 'Please scan or enter a QR token.';
     } else {
@@ -85,11 +70,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'ip_address' => (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
             'user_agent' => (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''),
             'examination_period_id' => $selectedPeriodId,
-            'exam_session_id' => $selectedSessionId,
         ];
         $scanResult = QRService::validateAndRecordScan($pdo, $tokenInput, (int) ($user['id'] ?? 0), $context);
-        if (is_array($scanResult) && !empty($scanResult['exam_session_name'])) {
-            $selectedSessionName = (string) $scanResult['exam_session_name'];
+        if (is_array($scanResult) && !empty($scanResult['examination_period_name'])) {
+            $selectedPeriodName = (string) $scanResult['examination_period_name'];
         }
 
         $permitId = (int) ($scanResult['permit_id'] ?? 0);
@@ -127,14 +111,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $verdictMessages = [
-    'VALID' => 'Valid permit for this exam session. Entry allowed.',
-    'ALREADY_SCANNED' => 'This permit was already scanned for this exam session.',
+    'VALID' => 'Valid permit for this examination period. Entry allowed.',
+    'ALREADY_SCANNED' => 'This permit was already scanned for this examination period.',
     'ALREADY_USED' => 'This QR token was already used (legacy one-time rule).',
     'EXPIRED' => 'This permit/QR token is expired.',
     'REVOKED' => 'This permit/QR token has been revoked.',
     'UNPAID' => 'No confirmed payment has been recorded.',
     'PARTIAL' => 'Payment is partial. Required payment not completed.',
-    'WRONG_PERIOD' => 'This QR/session is not valid for the selected period/session/window.',
+    'WRONG_PERIOD' => 'This QR permit is not valid for the selected examination period/window.',
     'NOT_FOUND' => 'QR token not found or invalid.',
     'NOT_ENROLLED' => 'Student is not enrolled/active.',
     'CANCELLED' => 'Assessment is cancelled.',
@@ -145,13 +129,13 @@ require __DIR__ . '/../includes/header.php';
 <div class="page-heading">
     <div>
         <h1 class="page-heading-title">Teacher QR Scanner</h1>
-        <p class="page-heading-subtitle">Select the exam session, then scan a student permit QR. The same permit can be valid for different sessions but only once per session.</p>
+        <p class="page-heading-subtitle">Select the examination period, then scan a student permit QR. The same permit can be scanned once per examination period.</p>
     </div>
     <div class="d-flex gap-2 flex-wrap">
-        <a class="btn <?= $scanMode === 'camera' ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= h(appUrl('teacher/scanner.php?mode=camera&period_id=' . $selectedPeriodId . '&session_id=' . $selectedSessionId)) ?>">
+        <a class="btn <?= $scanMode === 'camera' ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= h(appUrl('teacher/scanner.php?mode=camera&period_id=' . $selectedPeriodId)) ?>">
             <i class="bi bi-camera-video" aria-hidden="true"></i> Open Scanner
         </a>
-        <a class="btn <?= $scanMode === 'manual' ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= h(appUrl('teacher/scanner.php?mode=manual&period_id=' . $selectedPeriodId . '&session_id=' . $selectedSessionId)) ?>">
+        <a class="btn <?= $scanMode === 'manual' ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= h(appUrl('teacher/scanner.php?mode=manual&period_id=' . $selectedPeriodId)) ?>">
             <i class="bi bi-keyboard" aria-hidden="true"></i> Manual Entry
         </a>
         <a class="btn btn-outline-secondary" href="<?= h(appUrl('teacher/index.php')) ?>">
@@ -182,10 +166,10 @@ require __DIR__ . '/../includes/header.php';
         <div>
             <h2 class="h5 mb-2"><?= h($headline) ?></h2>
             <p class="mb-1"><?= h($message) ?></p>
-            <p class="small mb-0">Exam session: <strong><?= h($selectedSessionName ?? 'N/A') ?></strong></p>
+            <p class="small mb-0">Examination period: <strong><?= h($selectedPeriodName ?? 'N/A') ?></strong></p>
             <p class="small mb-0">Scanned at (UTC): <?= h((string) ($scanResult['scanned_at'] ?? gmdate('Y-m-d H:i:s'))) ?></p>
             <?php if (!$ok): ?>
-                <p class="small mb-0 mt-1"><strong>Result:</strong> Only a VALID scan for the selected exam session is treated as successful entry.</p>
+                <p class="small mb-0 mt-1"><strong>Result:</strong> Only a VALID scan for the selected examination period is treated as successful entry.</p>
             <?php endif; ?>
         </div>
     </div>
@@ -212,7 +196,7 @@ require __DIR__ . '/../includes/header.php';
                     <div class="info-item"><span class="info-item-label">Student Number</span><span class="info-item-value"><?= h((string) ($scanDetails['student_number'] ?? '')) ?></span></div>
                     <div class="info-item"><span class="info-item-label">Program / Year / Section</span><span class="info-item-value"><?= h((string) ($scanDetails['program_code'] ?? $scanDetails['program_name'] ?? 'N/A')) ?> / <?= h($ylMap[$yl] ?? 'N/A') ?> / <?= h((string) (($scanDetails['section'] ?? '') !== '' ? $scanDetails['section'] : 'N/A')) ?></span></div>
                     <div class="info-item"><span class="info-item-label">Examination Period</span><span class="info-item-value"><?= h((string) ($scanDetails['period_name'] ?? '')) ?> (<?= h((string) ($scanDetails['school_year'] ?? '')) ?> / <?= h((string) ($scanDetails['semester'] ?? '')) ?>)</span></div>
-                    <div class="info-item"><span class="info-item-label">Selected Exam Session</span><span class="info-item-value"><strong><?= h($selectedSessionName ?? 'N/A') ?></strong></span></div>
+                    <div class="info-item"><span class="info-item-label">Selected Examination Period</span><span class="info-item-value"><strong><?= h($selectedPeriodName ?? 'N/A') ?></strong></span></div>
                     <div class="info-item"><span class="info-item-label">Permit Number</span><span class="info-item-value"><strong><?= h((string) ($scanDetails['permit_number'] ?? '')) ?></strong></span></div>
                     <div class="info-item"><span class="info-item-label">Payment / Eligibility Status</span><span class="info-item-value"><?= h(scanDetailStatusLabel($payStatus)) ?> (Paid: PHP <?= h($paid) ?> / Balance: PHP <?= h($balance) ?>)</span></div>
                     <div class="info-item"><span class="info-item-label">Scan Result</span><span class="info-item-value"><?= h($verdict) ?></span></div>
@@ -227,12 +211,12 @@ require __DIR__ . '/../includes/header.php';
         <div class="section-heading">
             <div>
                 <h2>Scan Context (Required)</h2>
-                <p class="section-sub">Select the examination period and the specific exam session before scanning. Server validation enforces the selected session.</p>
+                <p class="section-sub">Select the examination period before scanning. Server-side validation enforces the selected examination period.</p>
             </div>
         </div>
         <form method="get" action="<?= h(appUrl('teacher/scanner.php')) ?>" class="row g-3 align-items-end">
             <input type="hidden" name="mode" value="<?= h($scanMode) ?>">
-            <div class="col-md-5">
+            <div class="col-md-8">
                 <label class="form-label" for="examination_period_id">Examination Period</label>
                 <select class="form-select" id="examination_period_id" name="period_id" onchange="this.form.submit()">
                     <option value="0">Select examination period</option>
@@ -243,25 +227,8 @@ require __DIR__ . '/../includes/header.php';
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="col-md-5">
-                <label class="form-label" for="exam_session_id">Exam Session (Subject)</label>
-                <select class="form-select" id="exam_session_id" name="session_id" <?= $selectedPeriodId <= 0 ? 'disabled' : '' ?>>
-                    <option value="0"><?= $selectedPeriodId > 0 ? 'Select exam session' : 'Select a period first' ?></option>
-                    <?php foreach ($sessions as $sess): ?>
-                        <?php
-                            $label = (string) $sess['session_name'];
-                            if (!empty($sess['exam_date'])) { $label .= ' (' . (string) $sess['exam_date'] . ')'; }
-                            if ((int) $sess['is_active'] !== 1) { $label .= ' [INACTIVE]'; }
-                        ?>
-                        <option value="<?= (int) $sess['id'] ?>" <?= $selectedSessionId === (int) $sess['id'] ? 'selected' : '' ?>><?= h($label) ?></option>
-                    <?php endforeach; ?>
-                </select>
-                <?php if ($selectedPeriodId > 0 && empty($sessions)): ?>
-                    <div class="form-text text-danger">No exam sessions configured for this period. Ask admin to add sessions.</div>
-                <?php endif; ?>
-            </div>
-            <div class="col-md-2">
-                <button type="submit" class="btn btn-outline-primary w-100">Set Session</button>
+            <div class="col-md-4">
+                <button type="submit" class="btn btn-outline-primary w-100">Set Period</button>
             </div>
         </form>
     </div>
@@ -281,16 +248,15 @@ require __DIR__ . '/../includes/header.php';
                 <div class="scanner-frame">
                     <div id="qr-reader"></div>
                 </div>
-                <p class="small text-secondary mt-3 mb-0" id="cameraStatus">Camera scanner will load if the library is available. If not, use Manual Entry.</p>
+                <p class="small text-secondary mt-3 mb-0" id="cameraStatus">Initializing camera scanner... If it does not load, use Manual Entry.</p>
                 <form method="post" action="<?= h(appUrl('teacher/scanner.php?mode=camera')) ?>" id="scanForm" class="mt-3">
                     <input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>">
                     <input type="hidden" name="scan_mode" value="camera">
                     <input type="hidden" name="examination_period_id" value="<?= (int) $selectedPeriodId ?>">
-                    <input type="hidden" name="exam_session_id" value="<?= (int) $selectedSessionId ?>">
                     <input type="hidden" id="qr_token" name="qr_token" value="">
                 </form>
                 <div class="mt-3">
-                    <a class="btn btn-outline-secondary btn-sm" href="<?= h(appUrl('teacher/scanner.php?mode=manual&period_id=' . $selectedPeriodId . '&session_id=' . $selectedSessionId)) ?>">Switch to Manual Entry</a>
+                    <a class="btn btn-outline-secondary btn-sm" href="<?= h(appUrl('teacher/scanner.php?mode=manual&period_id=' . $selectedPeriodId)) ?>">Switch to Manual Entry</a>
                 </div>
             </div>
         </div>
@@ -302,14 +268,13 @@ require __DIR__ . '/../includes/header.php';
                 <div class="section-heading">
                     <div>
                         <h2>Manual Token Entry</h2>
-                        <p class="section-sub">Paste or type a QR token to validate it for the selected exam session.</p>
+                        <p class="section-sub">Paste or type a QR token to validate it for the selected examination period.</p>
                     </div>
                 </div>
                 <form method="post" action="<?= h(appUrl('teacher/scanner.php?mode=manual')) ?>" id="scanForm">
                     <input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>">
                     <input type="hidden" name="scan_mode" value="manual">
                     <input type="hidden" name="examination_period_id" value="<?= (int) $selectedPeriodId ?>">
-                    <input type="hidden" name="exam_session_id" value="<?= (int) $selectedSessionId ?>">
                     <div class="mb-3">
                         <label for="qr_token" class="form-label">QR Token</label>
                         <input type="text" class="form-control" id="qr_token" name="qr_token" value="" autocomplete="off" required>
@@ -319,15 +284,15 @@ require __DIR__ . '/../includes/header.php';
                         <i class="bi bi-shield-check" aria-hidden="true"></i>
                         Validate QR
                     </button>
-                    <a class="btn btn-outline-secondary ms-2" href="<?= h(appUrl('teacher/scanner.php?mode=camera&period_id=' . $selectedPeriodId . '&session_id=' . $selectedSessionId)) ?>">Switch to Camera Scan</a>
+                    <a class="btn btn-outline-secondary ms-2" href="<?= h(appUrl('teacher/scanner.php?mode=camera&period_id=' . $selectedPeriodId)) ?>">Switch to Camera Scan</a>
                 </form>
                 <hr class="my-4">
                 <ul class="step-list mb-0">
-                    <li>Select the correct exam session before scanning. The server validates the selected session.</li>
-                    <li>The same QR permit can be valid for different exam sessions, but only once per session.</li>
-                    <li>Duplicate scan for the same session is flagged as <strong>ALREADY_SCANNED</strong>.</li>
+                    <li>Select the correct examination period before scanning. The server validates the selected period.</li>
+                    <li>The same QR permit can be scanned again for a different examination period, but only once per period.</li>
+                    <li>Duplicate scan for the same period is flagged as <strong>ALREADY_SCANNED</strong>.</li>
                     <li>Unpaid or partially paid assessments are rejected.</li>
-                    <li>Invalid, expired, revoked, wrong-period/session, or not-enrolled scans are rejected.</li>
+                    <li>Invalid, expired, revoked, wrong-period, or not-enrolled scans are rejected.</li>
                     <li>Every scan attempt is logged for audit purposes.</li>
                 </ul>
             </div>
@@ -344,26 +309,25 @@ require __DIR__ . '/../includes/header.php';
     var input = document.getElementById('qr_token');
     var form = document.getElementById('scanForm');
     var periodSel = document.querySelector('input[name="examination_period_id"]');
-    var sessionSel = document.querySelector('input[name="exam_session_id"]');
     if (!window.Html5Qrcode) {
-        if (statusEl) statusEl.textContent = 'Camera scanner library unavailable. Use Manual Entry.';
+        if (statusEl) statusEl.textContent = 'Camera scanner library could not be loaded. Check your connection or use Manual Entry.';
         return;
     }
     var periodId = periodSel ? parseInt(periodSel.value || '0', 10) : 0;
-    var sessionId = sessionSel ? parseInt(sessionSel.value || '0', 10) : 0;
-    if (!periodId || !sessionId) {
-        if (statusEl) statusEl.textContent = 'Select examination period and exam session first, then scan.';
+    if (!periodId) {
+        if (statusEl) statusEl.textContent = 'Select an examination period first, then the camera scanner will start.';
         return;
     }
     try {
         var scanner = new Html5Qrcode('qr-reader');
         var last = '';
+        if (statusEl) statusEl.textContent = 'Requesting camera access...';
         Html5Qrcode.getCameras().then(function (cameras) {
             if (!cameras || cameras.length === 0) {
-                if (statusEl) statusEl.textContent = 'No camera found. Use Manual Entry.';
+                if (statusEl) statusEl.textContent = 'No camera was found on this device. Use Manual Entry below/linked page.';
                 return;
             }
-            var cameraId = cameras[0].id;
+            var cameraId = cameras[cameras.length - 1].id; // prefer back/environment camera when available
             if (statusEl) statusEl.textContent = 'Camera ready. Point it at a QR code.';
             scanner.start(
                 cameraId,
@@ -373,14 +337,17 @@ require __DIR__ . '/../includes/header.php';
                     last = decodedText;
                     if (input) input.value = decodedText;
                     if (statusEl) statusEl.textContent = 'QR detected. Submitting for server validation...';
+                    scanner.stop().catch(function(){});
                     if (form) form.submit();
                 },
                 function () { /* ignore scan errors */ }
-            ).catch(function () {
-                if (statusEl) statusEl.textContent = 'Unable to start camera. Use Manual Entry.';
+            ).catch(function (err) {
+                var msg = (err && err.name === 'NotAllowedError') ? 'Camera permission was denied. Allow camera access and reload, or use Manual Entry.' : 'Unable to start camera. Use Manual Entry.';
+                if (statusEl) statusEl.textContent = msg;
             });
-        }).catch(function () {
-            if (statusEl) statusEl.textContent = 'Camera access unavailable. Use Manual Entry.';
+        }).catch(function (err) {
+            var msg = (err && err.name === 'NotAllowedError') ? 'Camera permission was denied. Allow camera access and reload, or use Manual Entry.' : 'Camera access unavailable. Use Manual Entry.';
+            if (statusEl) statusEl.textContent = msg;
         });
     } catch (e) {
         if (statusEl) statusEl.textContent = 'Camera scanner unavailable. Use Manual Entry.';

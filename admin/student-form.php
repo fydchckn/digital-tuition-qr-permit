@@ -65,10 +65,9 @@ if ($isEdit) {
 if (isAdminPost()) {
     requireAdminCsrf($isEdit ? 'student-form.php?id=' . $userId : 'student-form.php');
 
-    // Auto-generate student number and login credentials on CREATE only.
-    // Existing username/password/student number are preserved on edit.
+    // Auto-generate student number and username on CREATE only.
+    // Existing username/student number are preserved on edit.
     $postData = $_POST;
-    $generatedTempPassword = null;
     $generatedUsername = null;
     if (!$isEdit) {
         $generatedStudentNumber = generateUniqueStudentNumber($pdo);
@@ -76,10 +75,6 @@ if (isAdminPost()) {
         // Username is derived from the generated student number (unique, stable). Admin does not type it.
         $generatedUsername = strtolower($generatedStudentNumber);
         $postData['username'] = $generatedUsername;
-        // Secure temporary password (shown once to admin after save; NEVER stored plain).
-        $generatedTempPassword = rtrim(strtr(base64_encode(random_bytes(9)), '+/', 'Aa'), '=') . 'A7m!';
-        $postData['password'] = $generatedTempPassword;
-        $postData['password_confirm'] = $generatedTempPassword;
     } elseif ($profile !== null) {
         $postData['student_number'] = (string) $profile['student_number']; // immutable
         $postData['username'] = (string) ($target['username'] ?? $values['username']); // preserve
@@ -105,7 +100,7 @@ if (isAdminPost()) {
     $errors = array_merge($accountValidation['errors'], $profileValidation['errors']);
     // System-generated on create; not manual form fields.
     if (!$isEdit) {
-        unset($errors['username'], $errors['password'], $errors['password_confirm']);
+        unset($errors['username']);
     }
 
     if ($errors === []) {
@@ -236,8 +231,7 @@ if (isAdminPost()) {
             $pdo->commit();
             $msg = 'Student record created. Student Number: ' . (string) $values['student_number']
                 . ' | Username: ' . (string) $values['username']
-                . ' | Temporary Password (show once): ' . (string) $generatedTempPassword
-                . ' - Give this to the student now. It is stored only as a hash and will not be shown again.';
+                . ' - Password was saved securely (hashed).';
             setAdminFlash('success', $msg);
             redirectAdmin('students.php');
         } catch (PDOException $exception) {
@@ -335,10 +329,16 @@ adminLayoutStart($pageTitle, $activeAdminNav, $isEdit ? 'Update the account and 
                     <?= adminFieldError($errors, 'password_confirm') ?>
                 </div>
                 <?php else: ?>
-                <div class="col-12">
-                    <div class="alert alert-info mb-0 py-2">
-                        <strong>Automatic password:</strong> A secure temporary password will be generated when you save this new student record. It will be shown <strong>once</strong> so you can give it to the student. The password is stored only as a hash (never as plain text).
-                    </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="password">Password <span class="text-danger">*</span></label>
+                    <input class="<?= e(adminFieldClass($errors, 'password')) ?>" id="password" name="password" type="password" autocomplete="new-password" required>
+                    <?= adminFieldError($errors, 'password') ?>
+                    <div class="form-text">Required. Minimum 12 characters with letters and numbers. Stored as a secure hash.</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="password_confirm">Confirm Password <span class="text-danger">*</span></label>
+                    <input class="<?= e(adminFieldClass($errors, 'password_confirm')) ?>" id="password_confirm" name="password_confirm" type="password" autocomplete="new-password" required>
+                    <?= adminFieldError($errors, 'password_confirm') ?>
                 </div>
                 <?php endif; ?>
             </div>

@@ -97,7 +97,7 @@ if ($currentUser !== null) {
                     </a>
                     <a class="btn btn-sm btn-primary" href="<?= e(appUrl('login.php')) ?>">
                         <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
-                        Sign in
+                        Login
                     </a>
                 <?php endif; ?>
             </div>

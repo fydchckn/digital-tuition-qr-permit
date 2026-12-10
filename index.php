@@ -67,7 +67,7 @@ require __DIR__ . '/includes/header.php';
                 <?php else: ?>
                     <a class="btn btn-light" href="<?= e(appUrl('login.php')) ?>">
                         <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
-                        Sign in to your account
+                        Login to your account
                     </a>
                     <a class="btn btn-outline-light" href="#roles">
                         Explore the modules
@@ -180,7 +180,7 @@ require __DIR__ . '/includes/header.php';
             <div class="cta-band d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
                 <div>
                     <h2 class="h3 mb-1">Ready to explore the system?</h2>
-                    <p class="mb-0">Sign in with your registered account and open your role-based workspace.</p>
+                    <p class="mb-0">Log in with your registered account and open your role-based workspace.</p>
                 </div>
                 <a class="btn btn-light" href="<?= e(appUrl('login.php')) ?>">
                     <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>

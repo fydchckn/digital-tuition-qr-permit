@@ -39,11 +39,21 @@ if ($where !== []) {
     $sql .= ' WHERE ' . implode(' AND ', $where);
 }
 
-$sql .= ' ORDER BY al.id DESC LIMIT 200';
+$sortAllowed = [
+    'created' => 'al.created_at',
+    'action' => 'al.action',
+    'entity' => 'al.entity_type',
+    'actor' => 'u.full_name',
+];
+$sortState = adminSortState($sortAllowed, 'created', 'desc');
+$sort = $sortState['sort'];
+$dir = $sortState['dir'];
+$sql .= ' ORDER BY ' . adminOrderBySql($sortAllowed, $sort, $dir, 'al.id DESC') . ' LIMIT 200';
 
 $statement = $pdo->prepare($sql);
 $statement->execute($params);
 $logs = $statement->fetchAll();
+$sortParams = ['q' => $search, 'action' => $actionFilter, 'entity_type' => $entityFilter];
 
 $actions = $pdo->query('SELECT DISTINCT action FROM audit_logs ORDER BY action')->fetchAll(PDO::FETCH_COLUMN);
 $entities = $pdo->query('SELECT DISTINCT entity_type FROM audit_logs WHERE entity_type IS NOT NULL ORDER BY entity_type')->fetchAll(PDO::FETCH_COLUMN);
@@ -99,10 +109,10 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Read-only administrator activity.
             <thead>
                 <tr>
                     <th scope="col">#</th>
-                    <th scope="col">Time (UTC)</th>
-                    <th scope="col">Actor</th>
-                    <th scope="col">Action</th>
-                    <th scope="col">Entity</th>
+                    <th scope="col"><?= adminSortTh('Time (UTC)', 'created', $sort, $dir, $sortParams) ?></th>
+                    <th scope="col"><?= adminSortTh('Actor', 'actor', $sort, $dir, $sortParams) ?></th>
+                    <th scope="col"><?= adminSortTh('Action', 'action', $sort, $dir, $sortParams) ?></th>
+                    <th scope="col"><?= adminSortTh('Entity', 'entity', $sort, $dir, $sortParams) ?></th>
                     <th scope="col">Old Values</th>
                     <th scope="col">New Values</th>
                     <th scope="col">IP</th>
