@@ -195,7 +195,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Programs are stored in their own 
                             <td class="text-end">
                                 <div class="d-inline-flex flex-wrap gap-2 justify-content-end">
                                     <a class="btn btn-sm btn-outline-primary" href="<?= e(adminUrl('program-form.php?id=' . urlencode((string) $program['id']))) ?>">Edit</a>
-                                    <a class="btn btn-sm btn-outline-secondary" href="<?= e(adminUrl('programs.php?program_id=' . urlencode((string) $program['id']))) ?>">Breakdown</a>
+                                    <a class="btn btn-sm btn-outline-secondary" href="<?= e(adminUrl('programs.php?program_id=' . urlencode((string) $program['id']) . '#program-breakdown')) ?>">Breakdown</a>
                                     <form method="post" action="<?= e(adminUrl('programs.php')) ?>" class="m-0">
                                         <?= adminCsrfField() ?>
                                         <input type="hidden" name="action" value="toggle_program">
@@ -215,9 +215,12 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Programs are stored in their own 
     </div>
 </div>
 
-<div class="card shadow-sm">
-    <div class="card-header bg-white">
+<div class="card shadow-sm" id="program-breakdown">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
         <h2 class="h5 mb-0">Year Level & Section Breakdown</h2>
+        <?php if ($selectedProgram !== null): ?>
+            <span class="badge text-bg-light border"><?= e((string) $selectedProgram['code']) ?></span>
+        <?php endif; ?>
     </div>
     <div class="card-body">
         <?php if ($programs === []): ?>

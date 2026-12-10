@@ -303,6 +303,186 @@ class QRService
         }
     }
 
+
+    /**
+     * Manual-entry validation by permit number (no raw QR token exposed).
+     * Uses the same period/eligibility/duplicate rules as QR token scanning.
+     *
+     * @param array<string,mixed> $context
+     * @return array<string,mixed>
+     */
+    public static function validateAndRecordPermitNumberScan(PDO $pdo, string $permitNumber, ?int $scannerUserId = null, array $context = []): array
+    {
+        $scannedAt = gmdate('Y-m-d H:i:s');
+        $ip = self::nullableString($context['ip_address'] ?? null);
+        $ua = self::nullableString($context['user_agent'] ?? null);
+        $contextPeriodId = isset($context['examination_period_id']) ? (int) $context['examination_period_id'] : 0;
+        $permitNumber = trim($permitNumber);
+
+        if ($permitNumber === '') {
+            try {
+                $pdo->beginTransaction();
+                $r = self::insertScanLog($pdo, null, null, null, $scannerUserId, 'invalid', 'verdict=NOT_FOUND; period_id=' . $contextPeriodId . '; Empty permit number.', $ip, $ua, $scannedAt);
+                if (!$r['ok']) { $pdo->rollBack(); return self::fail('Unable to record scan.'); }
+                $pdo->commit();
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) { $pdo->rollBack(); }
+                error_log('QRService error: scan logging failed.');
+            }
+            return self::scanResult(false, 'NOT_FOUND', 'Permit number is invalid.', null, null, null, null, $scannedAt, $contextPeriodId);
+        }
+
+        if ($contextPeriodId <= 0) {
+            return self::scanResult(false, 'WRONG_PERIOD', 'Please select the examination period before scanning.', null, null, null, null, $scannedAt, null);
+        }
+
+        try {
+            $pdo->beginTransaction();
+            self::ensureBcmath();
+
+            $stmt = $pdo->prepare('SELECT id, assessment_id, permit_number, status, issued_by_user_id, issued_at, valid_until, remarks FROM permits WHERE permit_number = :permit_number LIMIT 1 FOR UPDATE');
+            $stmt->execute(['permit_number' => $permitNumber]);
+            $permit = $stmt->fetch();
+            if ($permit === false) {
+                $r = self::insertScanLog($pdo, null, null, null, $scannerUserId, 'invalid', 'verdict=NOT_FOUND; period_id=' . $contextPeriodId . '; Permit number not found.', $ip, $ua, $scannedAt);
+                if (!$r['ok']) { $pdo->rollBack(); return self::fail('Unable to record scan.'); }
+                $pdo->commit();
+                return self::scanResult(false, 'NOT_FOUND', 'Permit number was not found.', null, null, null, null, $scannedAt, $contextPeriodId);
+            }
+
+            $permitId = (int) $permit['id'];
+            $assessment = self::lockAssessment($pdo, (int) $permit['assessment_id']);
+            if ($assessment === null) {
+                $r = self::insertScanLog($pdo, null, null, null, $scannerUserId, 'invalid', 'verdict=NOT_FOUND; period_id=' . $contextPeriodId . '; permit_id=' . $permitId . '; Assessment not found.', $ip, $ua, $scannedAt);
+                if (!$r['ok']) { $pdo->rollBack(); return self::fail('Unable to record scan.'); }
+                $pdo->commit();
+                return self::scanResult(false, 'NOT_FOUND', 'Assessment record was not found.', null, $permitId, null, null, $scannedAt, $contextPeriodId);
+            }
+
+            $student = self::getStudent($pdo, (int) $assessment['student_id']);
+            $period = self::getPeriod($pdo, (int) $assessment['examination_period_id']);
+            $tokenId = self::latestTokenIdForPermit($pdo, $permitId);
+
+            $assessmentId = (int) $assessment['id'];
+            $studentId = (int) $assessment['student_id'];
+            $periodId = (int) ($assessment['examination_period_id'] ?? 0);
+            $periodName = $period !== null ? (string) ($period['name'] ?? '') : null;
+
+            $verdict = null;
+            $message = '';
+
+            if ((string) $permit['status'] === 'revoked') {
+                $verdict = 'REVOKED';
+                $message = 'This permit has been revoked.';
+            } elseif ((string) $permit['status'] === 'expired' || ($permit['valid_until'] !== null && (string) $permit['valid_until'] < $scannedAt)) {
+                $verdict = 'EXPIRED';
+                $message = 'This permit has expired.';
+            } elseif ($student === null || (string) ($student['user_status'] ?? '') !== 'active') {
+                $verdict = 'NOT_ENROLLED';
+                $message = 'Student enrollment/account is not active.';
+            } elseif ((string) $assessment['status'] === 'cancelled') {
+                $verdict = 'CANCELLED';
+                $message = 'Assessment is cancelled.';
+            } elseif ($period === null) {
+                $verdict = 'NOT_FOUND';
+                $message = 'Examination period was not found.';
+            } else {
+                $window = self::resolvePeriodWindow($period);
+                if (!$window['ok']) {
+                    $verdict = 'WRONG_PERIOD';
+                    $message = 'Examination period validity window is invalid.';
+                } else {
+                    $startTs = $window['start_date'] . ' 00:00:00';
+                    $endTs = $window['end_date'] . ' 23:59:59';
+                    $periodStatus = (string) ($period['status'] ?? '');
+
+                    if ($contextPeriodId !== $periodId) {
+                        $verdict = 'WRONG_PERIOD';
+                        $message = 'Permit does not belong to the selected examination period.';
+                    } elseif ($scannedAt < $startTs) {
+                        $verdict = 'WRONG_PERIOD';
+                        $message = 'Scan is before the permit validity window.';
+                    } elseif ($scannedAt > $endTs) {
+                        $verdict = 'EXPIRED';
+                        $message = 'Scan is after the permit validity window.';
+                    } elseif ($periodStatus !== 'open') {
+                        $verdict = 'WRONG_PERIOD';
+                        $message = 'Examination period is not open for scanning.';
+                    } else {
+                        $elig = PermitService::evaluateEligibility($pdo, $assessmentId);
+                        $requiredOk = ($elig['ok'] ?? false) === true && ($elig['eligible'] ?? false) === true;
+                        if (!$requiredOk) {
+                            $reasons = is_array($elig['reasons'] ?? null) ? $elig['reasons'] : [];
+                            $paidAmount = (string) ($elig['paid_amount'] ?? '0.00');
+                            $requiredAmount = (string) ($elig['required_amount'] ?? '0.00');
+                            $isPaidEnough = self::moneyGte($paidAmount, $requiredAmount);
+                            $hasHard = self::hasHardEligibilityReason($reasons);
+                            if (!$isPaidEnough && !$hasHard) {
+                                if (self::moneyGt($paidAmount, '0.00')) {
+                                    $verdict = 'PARTIAL';
+                                    $message = 'Required payment has not been completed.';
+                                } else {
+                                    $verdict = 'UNPAID';
+                                    $message = 'No confirmed payment has been recorded.';
+                                }
+                            } elseif (in_array('Student account is not active.', $reasons, true)) {
+                                $verdict = 'NOT_ENROLLED';
+                                $message = 'Student enrollment/account is not active.';
+                            } elseif (in_array('Assessment is cancelled.', $reasons, true)) {
+                                $verdict = 'CANCELLED';
+                                $message = 'Assessment is cancelled.';
+                            } elseif (in_array('Examination period is not open for permit issuance.', $reasons, true)) {
+                                $verdict = 'WRONG_PERIOD';
+                                $message = 'Examination period is not open for scanning.';
+                            } else {
+                                if (self::moneyGt($paidAmount, '0.00')) {
+                                    $verdict = 'PARTIAL';
+                                    $message = 'Required payment has not been completed.';
+                                } else {
+                                    $verdict = 'UNPAID';
+                                    $message = 'No confirmed payment has been recorded.';
+                                }
+                            }
+                        } else {
+                            $duplicate = self::hasSuccessfulPeriodScan($pdo, $contextPeriodId, $permitId);
+                            if ($duplicate) {
+                                $verdict = 'ALREADY_USED';
+                                $message = 'This permit was already scanned for this examination period.';
+                            } else {
+                                try {
+                                    self::recordSuccessfulPeriodScan($pdo, $contextPeriodId, $permitId, $tokenId, $scannerUserId, $scannedAt);
+                                    $verdict = 'VALID';
+                                    $message = 'Permit verified successfully for this examination period.';
+                                } catch (PDOException $dupEx) {
+                                    if ((string) $dupEx->getCode() === '23000') {
+                                        $verdict = 'ALREADY_USED';
+                                        $message = 'This permit was already scanned for this examination period.';
+                                    } else {
+                                        throw $dupEx;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            $mapped = self::mapResult($verdict);
+            $notes = 'verdict=' . $verdict . '; period_id=' . $contextPeriodId . '; permit_number=' . $permitNumber . ($periodName !== null && $periodName !== '' ? '; period=' . $periodName : '') . '; ' . $message;
+            $log = self::insertScanLog($pdo, $tokenId, null, null, $scannerUserId, $mapped, $notes, $ip, $ua, $scannedAt);
+            if (!$log['ok']) { $pdo->rollBack(); return self::fail('Unable to record scan.'); }
+
+            $pdo->commit();
+            $result = self::scanResult($verdict === 'VALID', $verdict, $message, $tokenId, $permitId, $assessmentId, $studentId, $scannedAt, $contextPeriodId);
+            if ($periodName !== null && $periodName !== '') { $result['examination_period_name'] = $periodName; }
+            $result['permit_number'] = (string) $permit['permit_number'];
+            return $result;
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) { $pdo->rollBack(); }
+            error_log('QRService error: permit-number scan validation failed.');
+            return self::fail('Unable to validate permit number.');
+        }
+    }
     private static function hasSuccessfulPeriodScan(PDO $pdo, int $periodId, int $permitId): bool
     {
         if (self::hasExamPeriodScansTable($pdo)) {
@@ -328,7 +508,7 @@ class QRService
         return $stmt->fetch() !== false;
     }
 
-    private static function recordSuccessfulPeriodScan(PDO $pdo, int $periodId, int $permitId, int $tokenId, ?int $scannerUserId, string $scannedAt): void
+    private static function recordSuccessfulPeriodScan(PDO $pdo, int $periodId, int $permitId, ?int $tokenId, ?int $scannerUserId, string $scannedAt): void
     {
         if (!self::hasExamPeriodScansTable($pdo)) {
             return; // fallback mode relies on scan_logs valid record
@@ -340,10 +520,21 @@ class QRService
         $stmt->execute([
             'pid' => $periodId,
             'permit_id' => $permitId,
-            'token_id' => $tokenId,
+            'token_id' => ($tokenId !== null && $tokenId > 0) ? $tokenId : null,
             'scanner' => ($scannerUserId !== null && $scannerUserId > 0) ? $scannerUserId : null,
             'scanned_at' => $scannedAt,
         ]);
+    }
+
+    private static function latestTokenIdForPermit(PDO $pdo, int $permitId): ?int
+    {
+        $stmt = $pdo->prepare('SELECT id FROM qr_tokens WHERE permit_id = :permit_id ORDER BY id DESC LIMIT 1');
+        $stmt->execute(['permit_id' => $permitId]);
+        $row = $stmt->fetch();
+        if ($row === false) {
+            return null;
+        }
+        return (int) $row['id'];
     }
 
     private static function hasExamPeriodScansTable(PDO $pdo): bool
@@ -548,3 +739,4 @@ class QRService
         return ['ok' => false, 'message' => $message];
     }
 }
+

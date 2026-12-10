@@ -58,13 +58,28 @@ foreach ($periods as $p) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $csrfToken = (string) ($_POST['csrf_token'] ?? '');
     $tokenInput = trim((string) ($_POST['qr_token'] ?? ''));
+    $permitNumberInput = trim((string) ($_POST['permit_number'] ?? ''));
 
     if (!verifyCsrfToken($csrfToken)) {
         $errors[] = 'Invalid session token. Please refresh and try again.';
     } elseif ($selectedPeriodId <= 0) {
-        $errors[] = 'Please select an examination period.';
+        $errors[] = 'Please select an examination period before scanning.';
+    } elseif ($scanMode === 'manual') {
+        if ($permitNumberInput === '') {
+            $errors[] = 'Please enter a permit number.';
+        } else {
+            $context = [
+                'ip_address' => (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
+                'user_agent' => (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''),
+                'examination_period_id' => $selectedPeriodId,
+            ];
+            $scanResult = QRService::validateAndRecordPermitNumberScan($pdo, $permitNumberInput, (int) ($user['id'] ?? 0), $context);
+            if (is_array($scanResult) && !empty($scanResult['examination_period_name'])) {
+                $selectedPeriodName = (string) $scanResult['examination_period_name'];
+            }
+        }
     } elseif ($tokenInput === '') {
-        $errors[] = 'Please scan or enter a QR token.';
+        $errors[] = 'Please scan a QR code or use Manual Entry.';
     } else {
         $context = [
             'ip_address' => (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
@@ -268,7 +283,7 @@ require __DIR__ . '/../includes/header.php';
                 <div class="section-heading">
                     <div>
                         <h2>Manual Token Entry</h2>
-                        <p class="section-sub">Paste or type a QR token to validate it for the selected examination period.</p>
+                        <p class="section-sub">Enter the student's permit number to validate it for the selected examination period.</p>
                     </div>
                 </div>
                 <form method="post" action="<?= h(appUrl('teacher/scanner.php?mode=manual')) ?>" id="scanForm">
@@ -276,9 +291,9 @@ require __DIR__ . '/../includes/header.php';
                     <input type="hidden" name="scan_mode" value="manual">
                     <input type="hidden" name="examination_period_id" value="<?= (int) $selectedPeriodId ?>">
                     <div class="mb-3">
-                        <label for="qr_token" class="form-label">QR Token</label>
-                        <input type="text" class="form-control" id="qr_token" name="qr_token" value="" autocomplete="off" required>
-                        <div class="form-text">Enter the scanned QR token value. The raw token is not displayed after validation.</div>
+                        <label for="permit_number" class="form-label">Permit Number</label>
+                        <input type="text" class="form-control" id="permit_number" name="permit_number" value="<?= h($permitNumberInput ?? '') ?>" autocomplete="off" placeholder="Enter student permit number" required>
+                        <div class="form-text">Enter the permit number shown on the student's permit. Raw QR tokens are not required for manual entry.</div>
                     </div>
                     <button type="submit" class="btn btn-primary">
                         <i class="bi bi-shield-check" aria-hidden="true"></i>
