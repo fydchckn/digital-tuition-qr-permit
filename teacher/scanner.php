@@ -155,7 +155,7 @@ require __DIR__ . '/../includes/header.php';
 <div class="page-heading">
     <div>
         <h1 class="page-heading-title">Teacher QR Scanner</h1>
-        <p class="page-heading-subtitle">Select the examination period, then scan a student permit QR. The same permit can be scanned once per examination period.</p>
+        <p class="page-heading-subtitle">Select the examination period, then scan a student permit QR. The same permit can be scanned multiple times within its assigned examination period.</p>
     </div>
     <div class="d-flex gap-2 flex-wrap">
         <a class="btn <?= $scanMode === 'camera' ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= h(appUrl('teacher/scanner.php?mode=camera&period_id=' . $selectedPeriodId)) ?>">
@@ -315,8 +315,8 @@ require __DIR__ . '/../includes/header.php';
                 <hr class="my-4">
                 <ul class="step-list mb-0">
                     <li>Select the correct examination period before scanning. The server validates the selected period.</li>
-                    <li>The same QR permit can be scanned again for a different examination period, but only once per period.</li>
-                    <li>Duplicate scan for the same period is flagged as <strong>ALREADY_SCANNED</strong>.</li>
+                    <li>The same QR permit can be scanned again for a different examination period, but not in a different examination period.</li>
+                    <li>Repeated scans in the same valid period are allowed and logged separately.</li>
                     <li>Unpaid or partially paid assessments are rejected.</li>
                     <li>Invalid, expired, revoked, wrong-period, or not-enrolled scans are rejected.</li>
                     <li>Every scan attempt is logged for audit purposes.</li>

@@ -247,7 +247,7 @@ require __DIR__ . '/../includes/header.php';
                         </div>
                     </div>
                     <p class="text-secondary">Present this QR code to the proctor on exam day. The QR contains a secure verification token (not your permit number). The token is not shown as text.</p>
-                    <p class="small text-secondary mb-1">This same QR permit is verified for the selected <strong>examination period</strong>. It can be scanned successfully only <strong>once per examination period</strong>. It may be scanned again in a different examination period when you are eligible.</p>
+                    <p class="small text-secondary mb-1">This same QR permit is verified for the selected <strong>examination period</strong>. It can be scanned successfully <strong>multiple times within its assigned examination period</strong>. It will be rejected in a different examination period.</p>
                     <p class="small text-danger mb-0">
                         <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
                         If you regenerate the QR, the previous active QR token is invalidated.

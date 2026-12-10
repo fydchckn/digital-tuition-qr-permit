@@ -256,24 +256,18 @@ class QRService
                                 }
                             }
                         } else {
-                            $duplicate = self::hasSuccessfulPeriodScan($pdo, $contextPeriodId, $permitId);
-                            if ($duplicate) {
-                                $verdict = 'ALREADY_USED';
-                                $message = 'This permit was already scanned for this examination period.';
-                            } else {
-                                try {
-                                    self::recordSuccessfulPeriodScan($pdo, $contextPeriodId, $permitId, $tokenId, $scannerUserId, $scannedAt);
-                                    $verdict = 'VALID';
-                                    $message = 'Permit verified successfully for this examination period.';
-                                } catch (PDOException $dupEx) {
-                                    if ((string) $dupEx->getCode() === '23000') {
-                                        $verdict = 'ALREADY_USED';
-                                        $message = 'This permit was already scanned for this examination period.';
-                                    } else {
-                                        throw $dupEx;
-                                    }
+                            // Unlimited successful scans allowed within the same assigned examination period.
+                            // Each successful scan is logged separately; QR is not consumed/deactivated.
+                            try {
+                                self::recordSuccessfulPeriodScan($pdo, $contextPeriodId, $permitId, $tokenId, $scannerUserId, $scannedAt);
+                            } catch (PDOException $dupEx) {
+                                // Legacy unique constraint (one-per-period) may exist in DB; ignore so scan remains VALID.
+                                if ((string) $dupEx->getCode() !== '23000') {
+                                    throw $dupEx;
                                 }
                             }
+                            $verdict = 'VALID';
+                            $message = 'Permit verified successfully for this examination period.';
                         }
                     }
                 }
@@ -444,24 +438,18 @@ class QRService
                                 }
                             }
                         } else {
-                            $duplicate = self::hasSuccessfulPeriodScan($pdo, $contextPeriodId, $permitId);
-                            if ($duplicate) {
-                                $verdict = 'ALREADY_USED';
-                                $message = 'This permit was already scanned for this examination period.';
-                            } else {
-                                try {
-                                    self::recordSuccessfulPeriodScan($pdo, $contextPeriodId, $permitId, $tokenId, $scannerUserId, $scannedAt);
-                                    $verdict = 'VALID';
-                                    $message = 'Permit verified successfully for this examination period.';
-                                } catch (PDOException $dupEx) {
-                                    if ((string) $dupEx->getCode() === '23000') {
-                                        $verdict = 'ALREADY_USED';
-                                        $message = 'This permit was already scanned for this examination period.';
-                                    } else {
-                                        throw $dupEx;
-                                    }
+                            // Unlimited successful scans allowed within the same assigned examination period.
+                            // Each successful scan is logged separately; QR is not consumed/deactivated.
+                            try {
+                                self::recordSuccessfulPeriodScan($pdo, $contextPeriodId, $permitId, $tokenId, $scannerUserId, $scannedAt);
+                            } catch (PDOException $dupEx) {
+                                // Legacy unique constraint (one-per-period) may exist in DB; ignore so scan remains VALID.
+                                if ((string) $dupEx->getCode() !== '23000') {
+                                    throw $dupEx;
                                 }
                             }
+                            $verdict = 'VALID';
+                            $message = 'Permit verified successfully for this examination period.';
                         }
                     }
                 }
