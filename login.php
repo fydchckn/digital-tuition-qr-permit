@@ -84,12 +84,12 @@ require __DIR__ . '/includes/header.php';
         <div class="col-lg-6">
             <div class="auth-brand-panel h-100">
                 <a class="app-brand" href="<?= e(appUrl('index.php')) ?>">
-                    <span class="app-brand-mark" aria-hidden="true">
-                        <i class="bi bi-mortarboard-fill"></i>
+                    <span class="app-brand-mark app-brand-mark-logo">
+                        <img src="<?= e(appLogoUrl()) ?>" alt="<?= e(APP_COLLEGE_NAME) ?> logo">
                     </span>
                     <span class="app-brand-text">
-                        <span class="app-brand-title">Digital Tuition</span>
-                        <span class="app-brand-sub">QR Exam Permit System</span>
+                        <span class="app-brand-title"><?= e(APP_COLLEGE_SHORT) ?></span>
+                        <span class="app-brand-sub"><?= e(APP_COLLEGE_CAMPUS) ?> &middot; Exam Permits</span>
                     </span>
                 </a>
 
@@ -119,8 +119,9 @@ require __DIR__ . '/includes/header.php';
                 </div>
 
                 <p class="auth-panel-footer mb-0">
-                    &copy; <span id="current-year">2026</span> Capstone Project Team.
-                    Built with native PHP, MySQL, and Bootstrap.
+                    <?= e(APP_COLLEGE_NAME) ?> &middot; Digital Tuition &amp; QR Exam Permit System
+                    <br>
+                    &copy; <span id="current-year">2026</span> BSIT Capstone Project Team.
                 </p>
             </div>
         </div>

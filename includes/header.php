@@ -38,7 +38,9 @@ if ($currentUser !== null) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="#0b1769">
     <title><?= e($pageTitle) ?> | <?= e(APP_SHORT_NAME) ?></title>
+    <link rel="icon" type="image/jpeg" href="<?= e(appLogoUrl()) ?>">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -54,19 +56,19 @@ if ($currentUser !== null) {
         href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
         rel="stylesheet"
     >
-    <link rel="stylesheet" href="<?= e(appUrl('assets/css/style.css')) ?>?v=2026ui1">
+    <link rel="stylesheet" href="<?= e(appUrl('assets/css/style.css')) ?>?v=2026aclc1">
 </head>
 <body class="<?= e($bodyClass) ?>">
 <?php if (!$hideGlobalNav): ?>
     <nav class="app-navbar" aria-label="Primary navigation">
         <div class="container app-navbar-inner">
             <a class="app-brand" href="<?= e(appUrl('index.php')) ?>">
-                <span class="app-brand-mark" aria-hidden="true">
-                    <i class="bi bi-mortarboard-fill"></i>
+                <span class="app-brand-mark app-brand-mark-logo">
+                    <img src="<?= e(appLogoUrl()) ?>" alt="<?= e(APP_COLLEGE_NAME) ?> logo">
                 </span>
                 <span class="app-brand-text">
-                    <span class="app-brand-title">Digital Tuition</span>
-                    <span class="app-brand-sub">QR Exam Permit System</span>
+                    <span class="app-brand-title"><?= e(APP_COLLEGE_SHORT) ?></span>
+                    <span class="app-brand-sub"><?= e(APP_COLLEGE_CAMPUS) ?> &middot; Exam Permits</span>
                 </span>
             </a>
 

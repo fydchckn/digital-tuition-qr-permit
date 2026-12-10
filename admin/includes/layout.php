@@ -134,11 +134,11 @@ function adminLayoutStart(string $pageTitle, string $activeAdminNav, string $pag
         <aside class="admin-sidebar" id="adminSidebar" aria-label="Admin navigation">
             <div class="admin-sidebar-head">
                 <a class="app-brand" href="<?= e(adminUrl('index.php')) ?>">
-                    <span class="app-brand-mark" aria-hidden="true">
-                        <i class="bi bi-mortarboard-fill"></i>
+                    <span class="app-brand-mark app-brand-mark-logo">
+                        <img src="<?= e(appLogoUrl()) ?>" alt="<?= e(APP_COLLEGE_NAME) ?> logo">
                     </span>
                     <span class="app-brand-text">
-                        <span class="app-brand-title">Digital Tuition</span>
+                        <span class="app-brand-title"><?= e(APP_COLLEGE_SHORT) ?></span>
                         <span class="app-brand-sub">Admin Console</span>
                     </span>
                 </a>
@@ -191,7 +191,7 @@ function adminLayoutStart(string $pageTitle, string $activeAdminNav, string $pag
                 </button>
 
                 <div class="admin-topbar-title">
-                    <span class="admin-topbar-kicker">Admin Console</span>
+                    <span class="admin-topbar-kicker"><?= e(APP_COLLEGE_SHORT) ?> &middot; Admin Console</span>
                     <strong><?= e($pageTitle) ?></strong>
                 </div>
 

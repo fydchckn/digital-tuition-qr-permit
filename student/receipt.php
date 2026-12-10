@@ -97,10 +97,10 @@ require __DIR__ . '/../includes/header.php';
     <div class="receipt-sheet">
         <div class="receipt-head">
             <div class="d-flex align-items-center gap-3">
-                <span class="app-brand-mark" aria-hidden="true"><i class="bi bi-mortarboard-fill"></i></span>
+                <span class="app-brand-mark app-brand-mark-logo"><img src="<?= e(appLogoUrl()) ?>" alt="<?= e(APP_COLLEGE_NAME) ?> logo"></span>
                 <div>
-                    <h2 class="h5 mb-0">Digital Tuition</h2>
-                    <p class="small mb-0">Official Payment Receipt</p>
+                    <h2 class="h5 mb-0"><?= e(APP_COLLEGE_SHORT) ?></h2>
+                    <p class="small mb-0"><?= e(APP_COLLEGE_CAMPUS) ?> &middot; Official Payment Receipt</p>
                 </div>
             </div>
             <div class="text-md-end">

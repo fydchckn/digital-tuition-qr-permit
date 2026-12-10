@@ -10,8 +10,17 @@ declare(strict_types=1);
  */
 
 const APP_NAME       = 'Digital Tuition Payment and QR Exam Permit System';
-const APP_SHORT_NAME = 'Digital Tuition & QR Exam Permit';
+const APP_SHORT_NAME = 'ACLC Digital Tuition & QR Exam Permit';
 const APP_TIMEZONE   = 'UTC';
+
+/**
+ * Institutional branding (ACLC College of Mandaue City).
+ * The official logo lives at assets/images/aclc-logo.jpg.
+ */
+const APP_COLLEGE_NAME    = 'ACLC College of Mandaue City';
+const APP_COLLEGE_SHORT   = 'ACLC College';
+const APP_COLLEGE_CAMPUS  = 'Mandaue City';
+const APP_LOGO_PATH       = 'assets/images/aclc-logo.jpg';
 
 date_default_timezone_set(APP_TIMEZONE);
 
@@ -71,6 +80,14 @@ function appUrl(string $path = ''): string
     }
 
     return $base . '/' . $path;
+}
+
+/**
+ * URL of the official institutional logo.
+ */
+function appLogoUrl(): string
+{
+    return appUrl(APP_LOGO_PATH);
 }
 
 /**

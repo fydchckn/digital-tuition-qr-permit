@@ -38,9 +38,19 @@ require __DIR__ . '/includes/header.php';
 <div class="row justify-content-center">
     <div class="col-xl-11">
         <section class="landing-hero">
+            <div class="hero-brand">
+                <span class="hero-brand-logo">
+                    <img src="<?= e(appLogoUrl()) ?>" alt="<?= e(APP_COLLEGE_NAME) ?> logo">
+                </span>
+                <div class="hero-brand-copy">
+                    <span class="hero-brand-name"><?= e(APP_COLLEGE_NAME) ?></span>
+                    <span class="hero-brand-line">Digital Tuition Payment &amp; QR Exam Permit System</span>
+                </div>
+            </div>
+
             <span class="hero-eyebrow">
                 <i class="bi bi-stars" aria-hidden="true"></i>
-                BSIT Capstone Project
+                <?= e(APP_COLLEGE_SHORT) ?> &middot; BSIT Capstone Project
             </span>
 
             <h1 class="hero-title">
@@ -48,9 +58,10 @@ require __DIR__ . '/includes/header.php';
             </h1>
 
             <p class="hero-lead">
-                The Digital Tuition Payment and QR Exam Permit System brings assessments,
-                payment records, official receipts, and QR-verified examination permits
-                into one secure, easy-to-use platform for students, teachers/proctors,
+                The Digital Tuition Payment and QR Exam Permit System for
+                <?= e(APP_COLLEGE_NAME) ?> brings assessments, payment records,
+                official receipts, and QR-verified examination permits into one
+                secure, easy-to-use platform for students, teachers/proctors,
                 and administrators.
             </p>
 

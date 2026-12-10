@@ -4,18 +4,18 @@
     <footer class="app-footer">
         <div class="container app-footer-inner">
             <div class="app-footer-brand">
-                <span class="app-brand-mark app-brand-mark-sm" aria-hidden="true">
-                    <i class="bi bi-mortarboard-fill"></i>
+                <span class="app-brand-mark app-brand-mark-sm app-brand-mark-logo">
+                    <img src="<?= e(appLogoUrl()) ?>" alt="<?= e(APP_COLLEGE_NAME) ?> logo">
                 </span>
                 <div>
-                    <div class="app-footer-title"><?= e(APP_SHORT_NAME) ?></div>
-                    <div class="app-footer-sub">Digital tuition payments, receipts, and QR-verified exam permits.</div>
+                    <div class="app-footer-title"><?= e(APP_COLLEGE_NAME) ?></div>
+                    <div class="app-footer-sub">Digital tuition payments, official receipts, and QR-verified exam permits.</div>
                 </div>
             </div>
             <div class="app-footer-meta">
-                &copy; <span id="current-year">2026</span> Capstone Project Team.
+                &copy; <span id="current-year">2026</span> <?= e(APP_COLLEGE_SHORT) ?>.
                 <span class="app-footer-dot" aria-hidden="true">&middot;</span>
-                All rights reserved.
+                BSIT Capstone Project Team.
             </div>
         </div>
     </footer>

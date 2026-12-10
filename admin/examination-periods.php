@@ -125,7 +125,7 @@ $periods = $statement->fetchAll();
 
 $pageTitle = 'Examination Periods';
 $activeAdminNav = 'periods';
-$sortParams = ['q' => $search, 'school_year' => $yearFilter, 'semester' => $termFilter, 'status' => $statusFilter];
+$sortParams = ['q' => $search, 'semester' => $termFilter, 'status' => $statusFilter];
 
 adminLayoutStart($pageTitle, $activeAdminNav, 'Manage examination periods. Periods with assessments or financial records are never deleted.');
 ?>
