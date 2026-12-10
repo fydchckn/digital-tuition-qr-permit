@@ -166,7 +166,6 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage examination periods. Perio
                     <th scope="col">Period</th>
                     <th scope="col">School Year / Term</th>
                     <th scope="col">Exam Dates</th>
-                    <th scope="col">Payment Due / Cutoff (ref.)</th>
                     <th scope="col">QR Scan Window</th>
                     <th scope="col">Assessments</th>
                     <th scope="col">Status</th>
@@ -175,7 +174,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage examination periods. Perio
             </thead>
             <tbody>
                 <?php if ($periods === []): ?>
-                    <?php adminEmptyRow(8, 'No examination periods found.'); ?>
+                    <?php adminEmptyRow(7, 'No examination periods found.'); ?>
                 <?php else: ?>
                     <?php foreach ($periods as $period): ?>
                         <?php
@@ -191,10 +190,6 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage examination periods. Perio
                                 <div class="small text-muted"><?= e(semesterLabel((string) $period['semester'])) ?></div>
                             </td>
                             <td class="small"><?= e(adminDate((string) $period['exam_start_date'])) ?> to <?= e(adminDate((string) $period['exam_end_date'])) ?></td>
-                            <td class="small">
-                                <div>Due: <?= e(adminDate($period['assessment_due_date'] !== null ? (string) $period['assessment_due_date'] : null)) ?></div>
-                                <div>Cutoff: <?= e(adminDate($period['payment_cutoff_date'] !== null ? (string) $period['payment_cutoff_date'] : null)) ?> <span class="text-muted">(not enforced)</span></div>
-                            </td>
                             <td class="small">
                                 <?php if ($period['permit_validity_start_date'] !== null && $period['permit_validity_end_date'] !== null): ?>
                                     <?= e(adminDate((string) $period['permit_validity_start_date'])) ?> to <?= e(adminDate((string) $period['permit_validity_end_date'])) ?>

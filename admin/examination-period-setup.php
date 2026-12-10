@@ -356,11 +356,9 @@ if (isAdminPost()) {
                     $storedName = $existing ? (string) $existing['name'] : $canonicalName; // preserve existing naming
 
                     if ($existingId > 0) {
-                        $upd = $pdo->prepare('UPDATE examination_periods SET name = :name, assessment_due_date = :assessment_due_date, payment_cutoff_date = :payment_cutoff_date, exam_start_date = :exam_start_date, exam_end_date = :exam_end_date, permit_validity_start_date = :permit_validity_start_date, permit_validity_end_date = :permit_validity_end_date, status = :status WHERE id = :id');
+                        $upd = $pdo->prepare('UPDATE examination_periods SET name = :name, exam_start_date = :exam_start_date, exam_end_date = :exam_end_date, permit_validity_start_date = :permit_validity_start_date, permit_validity_end_date = :permit_validity_end_date, status = :status WHERE id = :id');
                         $upd->execute([
                             'name' => $storedName,
-                            'assessment_due_date' => $pv['assessment_due_date'] === '' ? null : $pv['assessment_due_date'],
-                            'payment_cutoff_date' => $pv['payment_cutoff_date'] === '' ? null : $pv['payment_cutoff_date'],
                             'exam_start_date' => $pv['exam_start_date'],
                             'exam_end_date' => $pv['exam_end_date'],
                             'permit_validity_start_date' => $pv['permit_validity_start_date'] === '' ? null : $pv['permit_validity_start_date'],
@@ -371,13 +369,11 @@ if (isAdminPost()) {
                         $periodId = $existingId;
                         writeAuditLog($pdo, $actorId, 'exam_period_updated', 'examination_period', $periodId, null, examPeriodAuditValues($pv + ['name' => $storedName, 'school_year' => $semesterValues['school_year'], 'semester' => $semesterValues['semester']]));
                     } else {
-                        $ins = $pdo->prepare('INSERT INTO examination_periods (name, school_year, semester, assessment_due_date, payment_cutoff_date, exam_start_date, exam_end_date, permit_validity_start_date, permit_validity_end_date, status) VALUES (:name, :school_year, :semester, :assessment_due_date, :payment_cutoff_date, :exam_start_date, :exam_end_date, :permit_validity_start_date, :permit_validity_end_date, :status)');
+                        $ins = $pdo->prepare('INSERT INTO examination_periods (name, school_year, semester, exam_start_date, exam_end_date, permit_validity_start_date, permit_validity_end_date, status) VALUES (:name, :school_year, :semester, :exam_start_date, :exam_end_date, :permit_validity_start_date, :permit_validity_end_date, :status)');
                         $ins->execute([
                             'name' => $canonicalName,
                             'school_year' => $semesterValues['school_year'],
                             'semester' => $semesterValues['semester'],
-                            'assessment_due_date' => $pv['assessment_due_date'] === '' ? null : $pv['assessment_due_date'],
-                            'payment_cutoff_date' => $pv['payment_cutoff_date'] === '' ? null : $pv['payment_cutoff_date'],
                             'exam_start_date' => $pv['exam_start_date'],
                             'exam_end_date' => $pv['exam_end_date'],
                             'permit_validity_start_date' => $pv['permit_validity_start_date'] === '' ? null : $pv['permit_validity_start_date'],
@@ -601,29 +597,19 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Configure one semester (First/Sec
                     <h3 class="h6 mb-2"><?= e($name) ?><?php if (!empty($p['name']) && $p['name'] !== $name): ?><span class="badge text-bg-light border ms-2">Existing name: <?= e($p['name']) ?></span><?php endif; ?></h3>
                     <input type="hidden" name="period[<?= e($k) ?>][name]" value="<?= e($p['name']) ?>">
                     <div class="row g-2">
-                        <div class="col-md-3">
+                        <div class="col-md-4">
                             <label class="form-label" for="period_<?= e($k) ?>_exam_start_date">Exam Start</label>
                             <input class="form-control<?= isset($errors['period_' . $k . '_exam_start_date']) ? ' is-invalid' : '' ?>" id="period_<?= e($k) ?>_exam_start_date" type="date" name="period[<?= e($k) ?>][exam_start_date]" value="<?= e($p['exam_start_date']) ?>" required data-period-key="<?= e($k) ?>" data-period-name="<?= e($name) ?>" data-date-role="start">
                             <?= adminFieldError($errors, 'period_' . $k . '_exam_start_date') ?>
                             <div class="invalid-feedback js-date-warning" id="warn_period_<?= e($k) ?>_exam_start_date"></div>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-4">
                             <label class="form-label" for="period_<?= e($k) ?>_exam_end_date">Exam End</label>
                             <input class="form-control<?= isset($errors['period_' . $k . '_exam_end_date']) ? ' is-invalid' : '' ?>" id="period_<?= e($k) ?>_exam_end_date" type="date" name="period[<?= e($k) ?>][exam_end_date]" value="<?= e($p['exam_end_date']) ?>" required data-period-key="<?= e($k) ?>" data-period-name="<?= e($name) ?>" data-date-role="end">
                             <?= adminFieldError($errors, 'period_' . $k . '_exam_end_date') ?>
                             <div class="invalid-feedback js-date-warning" id="warn_period_<?= e($k) ?>_exam_end_date"></div>
                         </div>
-                        <div class="col-md-2">
-                            <label class="form-label">Due Date (optional)</label>
-                            <input class="form-control<?= isset($errors['period_' . $k . '_assessment_due_date']) ? ' is-invalid' : '' ?>" type="date" name="period[<?= e($k) ?>][assessment_due_date]" value="<?= e($p['assessment_due_date']) ?>">
-                            <?= adminFieldError($errors, 'period_' . $k . '_assessment_due_date') ?>
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label">Cutoff (optional)</label>
-                            <input class="form-control<?= isset($errors['period_' . $k . '_payment_cutoff_date']) ? ' is-invalid' : '' ?>" type="date" name="period[<?= e($k) ?>][payment_cutoff_date]" value="<?= e($p['payment_cutoff_date']) ?>">
-                            <?= adminFieldError($errors, 'period_' . $k . '_payment_cutoff_date') ?>
-                        </div>
-                        <div class="col-md-2">
+                        <div class="col-md-4">
                             <label class="form-label">Status</label>
                             <select class="form-select" name="period[<?= e($k) ?>][status]">
                                 <?php $statusOptions = ['open', 'closed', 'completed']; if ((string)$p['status'] === 'draft') { $statusOptions = array_merge(['draft'], $statusOptions); } ?>

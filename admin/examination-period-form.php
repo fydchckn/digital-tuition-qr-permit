@@ -81,8 +81,6 @@ if (isAdminPost()) {
                      SET name = :name,
                          school_year = :school_year,
                          semester = :semester,
-                         assessment_due_date = :assessment_due_date,
-                         payment_cutoff_date = :payment_cutoff_date,
                          exam_start_date = :exam_start_date,
                          exam_end_date = :exam_end_date,
                          permit_validity_start_date = :permit_validity_start_date,
@@ -94,8 +92,6 @@ if (isAdminPost()) {
                     'name'                       => $values['name'],
                     'school_year'                => $values['school_year'],
                     'semester'                   => $values['semester'],
-                    'assessment_due_date'        => $values['assessment_due_date'] === '' ? null : $values['assessment_due_date'],
-                    'payment_cutoff_date'        => $values['payment_cutoff_date'] === '' ? null : $values['payment_cutoff_date'],
                     'exam_start_date'            => $values['exam_start_date'],
                     'exam_end_date'              => $values['exam_end_date'],
                     'permit_validity_start_date' => $values['permit_validity_start_date'] === '' ? null : $values['permit_validity_start_date'],
@@ -125,16 +121,14 @@ if (isAdminPost()) {
 
             $insert = $pdo->prepare(
                 'INSERT INTO examination_periods
-                    (name, school_year, semester, assessment_due_date, payment_cutoff_date, exam_start_date, exam_end_date, permit_validity_start_date, permit_validity_end_date, status)
+                    (name, school_year, semester, exam_start_date, exam_end_date, permit_validity_start_date, permit_validity_end_date, status)
                  VALUES
-                    (:name, :school_year, :semester, :assessment_due_date, :payment_cutoff_date, :exam_start_date, :exam_end_date, :permit_validity_start_date, :permit_validity_end_date, :status)'
+                    (:name, :school_year, :semester, :exam_start_date, :exam_end_date, :permit_validity_start_date, :permit_validity_end_date, :status)'
             );
             $insert->execute([
                 'name'                       => $values['name'],
                 'school_year'                => $values['school_year'],
                 'semester'                   => $values['semester'],
-                'assessment_due_date'        => $values['assessment_due_date'] === '' ? null : $values['assessment_due_date'],
-                'payment_cutoff_date'        => $values['payment_cutoff_date'] === '' ? null : $values['payment_cutoff_date'],
                 'exam_start_date'            => $values['exam_start_date'],
                 'exam_end_date'              => $values['exam_end_date'],
                 'permit_validity_start_date' => $values['permit_validity_start_date'] === '' ? null : $values['permit_validity_start_date'],
@@ -246,18 +240,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Examination periods are never har
                     <input class="<?= e(adminFieldClass($errors, 'exam_end_date')) ?>" id="exam_end_date" name="exam_end_date" type="date" required value="<?= e($values['exam_end_date']) ?>">
                     <?= adminFieldError($errors, 'exam_end_date') ?>
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label" for="assessment_due_date">Payment Due Date (optional)</label>
-                    <input class="<?= e(adminFieldClass($errors, 'assessment_due_date')) ?>" id="assessment_due_date" name="assessment_due_date" type="date" value="<?= e($values['assessment_due_date']) ?>">
-                    <?= adminFieldError($errors, 'assessment_due_date') ?>
-                    <div class="form-text">Informational only (does not block payment).</div>
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label" for="payment_cutoff_date">Payment Cutoff Date (optional, not enforced)</label>
-                    <input class="<?= e(adminFieldClass($errors, 'payment_cutoff_date')) ?>" id="payment_cutoff_date" name="payment_cutoff_date" type="date" value="<?= e($values['payment_cutoff_date']) ?>">
-                    <?= adminFieldError($errors, 'payment_cutoff_date') ?>
-                    <div class="form-text">Reference only. The system does not block payments based on this date.</div>
-                </div>
+
 
                 <div class="col-md-3">
                     <label class="form-label" for="permit_validity_start_date">QR Scanning Starts (optional)</label>
