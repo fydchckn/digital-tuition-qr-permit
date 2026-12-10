@@ -105,7 +105,7 @@ require __DIR__ . '/includes/header.php';
                     <ul class="auth-feature-list mt-4">
                         <li>
                             <i class="bi bi-shield-check" aria-hidden="true"></i>
-                            <span>Role-based access for students, cashiers, teachers, and administrators.</span>
+                            <span>Role-based access for students, teachers/proctors, and administrators.</span>
                         </li>
                         <li>
                             <i class="bi bi-receipt" aria-hidden="true"></i>

@@ -169,7 +169,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'View, search, create, edit, and a
                                         <button
                                             class="btn btn-sm <?= e($buttonClass) ?>"
                                             type="submit"
-                                            onclick="return confirm('<?= e($actionLabel) ?> this account?');"
+                                            data-confirm="<?= e($actionLabel) ?> this account?" data-confirm-title="Confirm Account Status" data-confirm-ok="<?= e($actionLabel) ?>"
                                         ><?= e($actionLabel) ?></button>
                                     </form>
                                 </div>

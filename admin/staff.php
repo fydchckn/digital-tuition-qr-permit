@@ -45,7 +45,7 @@ $search = adminInput($_GET, 'q');
 $roleFilter = adminInput($_GET, 'role');
 $statusFilter = adminInput($_GET, 'status');
 
-$where = ["u.role IN ('admin', 'teacher', 'cashier')"];
+$where = ["u.role IN ('admin', 'teacher')"];
 $params = [];
 
 if ($search !== '') {
@@ -84,7 +84,7 @@ $queryString = http_build_query([
 ]);
 $listUrl = 'staff.php' . ($queryString !== '' ? '?' . $queryString : '');
 
-adminLayoutStart($pageTitle, $activeAdminNav, 'Maintain teacher, cashier, and administrator accounts and profiles.');
+adminLayoutStart($pageTitle, $activeAdminNav, 'Maintain teacher and administrator accounts and profiles.');
 ?>
 <div class="card shadow-sm mb-4">
     <div class="card-body">
@@ -183,7 +183,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Maintain teacher, cashier, and ad
                                         <input type="hidden" name="user_id" value="<?= e((string) $person['id']) ?>">
                                         <input type="hidden" name="new_status" value="<?= e($nextStatus) ?>">
                                         <input type="hidden" name="redirect_to" value="<?= e($listUrl) ?>">
-                                        <button class="btn btn-sm <?= e($buttonClass) ?>" type="submit" onclick="return confirm('<?= e($actionLabel) ?> this staff account?');">
+                                        <button class="btn btn-sm <?= e($buttonClass) ?>" type="submit" data-confirm="<?= e($actionLabel) ?> this staff account?" data-confirm-title="Confirm Staff Status" data-confirm-ok="<?= e($actionLabel) ?>">
                                             <?= e($actionLabel) ?>
                                         </button>
                                     </form>

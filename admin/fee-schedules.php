@@ -224,7 +224,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Configure examination fees per pr
                                         <input type="hidden" name="action" value="toggle_fee_schedule">
                                         <input type="hidden" name="fee_schedule_id" value="<?= e((string) $fee['id']) ?>">
                                         <input type="hidden" name="new_active" value="<?= e($nextActive) ?>">
-                                        <button class="btn btn-sm <?= e($buttonClass) ?>" type="submit" onclick="return confirm('<?= e($actionLabel) ?> this fee schedule?');"><?= e($actionLabel) ?></button>
+                                        <button class="btn btn-sm <?= e($buttonClass) ?>" type="submit" data-confirm="<?= e($actionLabel) ?> this fee schedule?" data-confirm-title="Confirm Fee Schedule Status" data-confirm-ok="<?= e($actionLabel) ?>"><?= e($actionLabel) ?></button>
                                     </form>
                                 </div>
                             </td>

@@ -50,7 +50,7 @@ require __DIR__ . '/includes/header.php';
             <p class="hero-lead">
                 The Digital Tuition Payment and QR Exam Permit System brings assessments,
                 payment records, official receipts, and QR-verified examination permits
-                into one secure, easy-to-use platform for students, cashiers, teachers,
+                into one secure, easy-to-use platform for students, teachers/proctors,
                 and administrators.
             </p>
 
@@ -96,25 +96,16 @@ require __DIR__ . '/includes/header.php';
             </div>
 
             <div class="row g-3">
-                <div class="col-sm-6 col-xl-3">
+                <div class="col-sm-6 col-xl-4">
                     <article class="role-card">
                         <span class="role-card-icon stat-icon is-primary" aria-hidden="true">
                             <i class="bi bi-mortarboard-fill"></i>
                         </span>
                         <h3 class="role-card-title">Students</h3>
-                        <p>View assessments, settle balances, track payments, and access QR exam permits.</p>
+                        <p>View assessments, pay online through the local simulated GCash/Maya flow, track payments, and access QR exam permits.</p>
                     </article>
                 </div>
-                <div class="col-sm-6 col-xl-3">
-                    <article class="role-card">
-                        <span class="role-card-icon stat-icon is-accent" aria-hidden="true">
-                            <i class="bi bi-cash-stack"></i>
-                        </span>
-                        <h3 class="role-card-title">Cashiers</h3>
-                        <p>Find students, record confirmed payments, and issue receipts in seconds.</p>
-                    </article>
-                </div>
-                <div class="col-sm-6 col-xl-3">
+                <div class="col-sm-6 col-xl-4">
                     <article class="role-card">
                         <span class="role-card-icon stat-icon is-info" aria-hidden="true">
                             <i class="bi bi-qr-code-scan"></i>
@@ -123,13 +114,13 @@ require __DIR__ . '/includes/header.php';
                         <p>Scan and verify permit QR codes at the door with instant server-side validation.</p>
                     </article>
                 </div>
-                <div class="col-sm-6 col-xl-3">
+                <div class="col-sm-6 col-xl-4">
                     <article class="role-card">
                         <span class="role-card-icon stat-icon is-danger" aria-hidden="true">
                             <i class="bi bi-shield-lock-fill"></i>
                         </span>
                         <h3 class="role-card-title">Administrators</h3>
-                        <p>Manage accounts, programs, exam periods, fee schedules, assessments, and audits.</p>
+                        <p>Manage accounts, programs, exam periods, fee schedules, assessments, simulated payment processing, and audits.</p>
                     </article>
                 </div>
             </div>
@@ -146,8 +137,9 @@ require __DIR__ . '/includes/header.php';
                             <ol class="step-list mb-0">
                                 <li>Administrators publish an examination period and its applicable fee schedules.</li>
                                 <li>The system generates each student's assessment and tracks confirmed payments.</li>
-                                <li>Cashiers record walk-in payments and issue official digital receipts.</li>
-                                <li>Fully paid students receive a permit with a one-time QR token.</li>
+                                <li>Students create a local simulated GCash/Maya payment request (no real money collected).</li>
+                                <li>An administrator processes the demo payment result; confirmed payments update balances and issue receipts.</li>
+                                <li>Fully paid students become permit-eligible and receive a QR exam permit token.</li>
                                 <li>Teachers scan the QR code at the exam venue for instant verification.</li>
                             </ol>
 

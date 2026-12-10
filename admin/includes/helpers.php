@@ -116,7 +116,7 @@ function adminCsrfField(): string
  */
 function roleValues(): array
 {
-    return ['admin', 'student', 'teacher', 'cashier'];
+    return ['admin', 'student', 'teacher'];
 }
 
 /**
@@ -126,7 +126,7 @@ function roleValues(): array
  */
 function staffRoleValues(): array
 {
-    return ['admin', 'teacher', 'cashier'];
+    return ['admin', 'teacher'];
 }
 
 /**
@@ -158,7 +158,6 @@ function roleBadgeClass(string $role): string
         'admin'   => 'text-bg-danger',
         'student' => 'text-bg-success',
         'teacher' => 'text-bg-warning',
-        'cashier' => 'text-bg-info',
         default   => 'text-bg-secondary',
     };
 }
@@ -857,7 +856,7 @@ function validateProgramData(array $input, PDO $pdo, ?int $excludeProgramId = nu
 function adminDateTime(?string $value): string
 {
     if ($value === null || $value === '') {
-        return 'â€”';
+        return '-';
     }
 
     return $value . ' UTC';
@@ -869,7 +868,7 @@ function adminDateTime(?string $value): string
 function auditSummary(?string $json, int $maxLength = 140): string
 {
     if ($json === null || $json === '') {
-        return 'â€”';
+        return '—';
     }
 
     $decoded = json_decode($json, true);
@@ -1142,7 +1141,7 @@ function validateSemesterCalendarData(array $input, PDO $pdo): array
 function adminDate(?string $value): string
 {
     if ($value === null || $value === '') {
-        return 'â€”';
+        return '-';
     }
 
     return $value;
@@ -1595,6 +1594,8 @@ function selectMatchingFeeSchedule(array $feeList, int $programId, int $yearLeve
     $best = null;
     $bestScore = -1;
     $bestActive = false;
+    $bestActiveMatch = null;
+    $bestActiveScore = -1;
     $sectionNorm = strtolower(trim($section));
 
     foreach ($feeList as $fee) {
@@ -1638,6 +1639,16 @@ function selectMatchingFeeSchedule(array $feeList, int $programId, int $yearLeve
             $bestScore = $score;
             $bestActive = $isActive;
         }
+
+        // Prefer the best active applicable match when one exists (avoids incorrect skipped results).
+        if ($isActive && ($bestActiveMatch === null || $score > $bestActiveScore)) {
+            $bestActiveMatch = $fee;
+            $bestActiveScore = $score;
+        }
+    }
+
+    if ($bestActiveMatch !== null) {
+        return $bestActiveMatch;
     }
 
     return $best;

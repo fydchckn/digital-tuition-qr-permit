@@ -10,6 +10,7 @@ document.addEventListener('DOMContentLoaded', function () {
     initPasswordToggles();
     initAdminSidebar();
     initAutoDismissAlerts();
+    initConfirmModal();
 });
 
 function setCurrentYear() {
@@ -170,4 +171,185 @@ function eyeIcon(visible) {
         + '<path d="M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8zM1.173 8a13.133 13.133 0 0 1 1.66-2.043C4.12 4.668 5.88 3.5 8 3.5c2.12 0 3.879 1.168 5.168 2.457A13.133 13.133 0 0 1 14.828 8c-.058.087-.122.183-.195.288-.335.48-.83 1.12-1.465 1.755C11.879 11.332 10.119 12.5 8 12.5c-2.12 0-3.879-1.168-5.168-2.457A13.134 13.134 0 0 1 1.172 8z"/>'
         + '<path d="M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM4.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0z"/>'
         + '</svg>';
+}
+
+/* ------------------------------------------------------------------
+   Replace native confirm() dialogs with a centered Bootstrap modal.
+   Elements with data-confirm="..." are intercepted.
+   ------------------------------------------------------------------ */
+function initConfirmModal() {
+    var modalEl = document.getElementById('appConfirmModal');
+    if (!modalEl || !window.bootstrap) {
+        return;
+    }
+
+    var msgEl = document.getElementById('appConfirmModalMessage');
+    var titleEl = document.getElementById('appConfirmModalTitle');
+    var okBtn = document.getElementById('appConfirmModalOk');
+    var cancelBtn = document.getElementById('appConfirmModalCancel');
+    var modal = window.bootstrap.Modal.getOrCreateInstance(modalEl, {
+        backdrop: 'static',
+        keyboard: true
+    });
+    var pending = null;
+
+    function openConfirm(opts) {
+        msgEl.textContent = opts.message || 'Are you sure you want to continue?';
+        titleEl.textContent = opts.title || 'Confirm Action';
+        okBtn.textContent = opts.okLabel || 'Confirm';
+        okBtn.className = 'btn ' + (opts.variant || 'btn-primary');
+        okBtn.disabled = false;
+        cancelBtn.disabled = false;
+        pending = opts;
+        modal.show();
+        window.setTimeout(function () {
+            if (okBtn && !okBtn.disabled) {
+                okBtn.focus();
+            }
+        }, 150);
+    }
+
+    okBtn.addEventListener('click', function () {
+        if (!pending) {
+            return;
+        }
+        okBtn.disabled = true;
+        cancelBtn.disabled = true;
+        var action = pending;
+        pending = null;
+        modal.hide();
+        if (typeof action.onConfirm === 'function') {
+            action.onConfirm();
+        }
+    });
+
+    modalEl.addEventListener('hidden.bs.modal', function () {
+        okBtn.disabled = false;
+        cancelBtn.disabled = false;
+        pending = null;
+    });
+
+    window.addEventListener('pageshow', function () {
+        var locked = document.querySelectorAll('[data-submitting="1"]');
+        locked.forEach(function (el) { delete el.dataset.submitting; });
+        var confirmed = document.querySelectorAll('[data-confirmed="1"]');
+        confirmed.forEach(function (el) { delete el.dataset.confirmed; });
+    });
+
+    document.addEventListener('click', function (event) {
+        var trigger = event.target.closest('[data-confirm]');
+        if (!trigger) {
+            return;
+        }
+        if (trigger.dataset.confirmed === '1') {
+            delete trigger.dataset.confirmed;
+            return;
+        }
+
+        var isSubmit = (trigger.tagName === 'BUTTON' && (!trigger.type || trigger.type === 'submit'))
+            || (trigger.tagName === 'INPUT' && (trigger.type === 'submit' || trigger.type === 'image'));
+        var isLink = trigger.tagName === 'A';
+        if (!isSubmit && !isLink) {
+            return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        var message = trigger.getAttribute('data-confirm') || 'Are you sure you want to continue?';
+        var title = trigger.getAttribute('data-confirm-title') || 'Confirm Action';
+        var okLabel = trigger.getAttribute('data-confirm-ok') || 'Confirm';
+        var variant = trigger.getAttribute('data-confirm-variant');
+        if (!variant) {
+            if (trigger.classList.contains('btn-danger') || trigger.classList.contains('btn-outline-danger')) {
+                variant = 'btn-danger';
+            } else if (trigger.classList.contains('btn-warning')) {
+                variant = 'btn-warning';
+            } else {
+                variant = 'btn-primary';
+            }
+        }
+
+        openConfirm({
+            message: message,
+            title: title,
+            okLabel: okLabel,
+            variant: variant,
+            onConfirm: function () {
+                if (isLink && trigger.href) {
+                    window.location.href = trigger.href;
+                    return;
+                }
+
+                var form = trigger.form || trigger.closest('form');
+                if (form) {
+                    if (form.dataset.submitting === '1') {
+                        return;
+                    }
+                    form.dataset.submitting = '1';
+                    trigger.dataset.confirmed = '1';
+                    if (typeof form.requestSubmit === 'function' && trigger.matches('button, input[type="submit"], input[type="image"]')) {
+                        form.requestSubmit(trigger);
+                    } else if (typeof form.requestSubmit === 'function') {
+                        form.requestSubmit();
+                    } else {
+                        if (trigger.name) {
+                            var hidden = document.createElement('input');
+                            hidden.type = 'hidden';
+                            hidden.name = trigger.name;
+                            hidden.value = trigger.value;
+                            form.appendChild(hidden);
+                        }
+                        form.submit();
+                    }
+                    return;
+                }
+
+                trigger.dataset.confirmed = '1';
+                trigger.click();
+            }
+        });
+    }, true);
+
+    document.addEventListener('submit', function (event) {
+        var form = event.target;
+        if (!form || !form.hasAttribute('data-confirm')) {
+            return;
+        }
+        if (form.dataset.confirmed === '1') {
+            delete form.dataset.confirmed;
+            return;
+        }
+        if (form.dataset.submitting === '1') {
+            event.preventDefault();
+            return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        var message = form.getAttribute('data-confirm') || 'Are you sure you want to continue?';
+        var title = form.getAttribute('data-confirm-title') || 'Confirm Action';
+        var okLabel = form.getAttribute('data-confirm-ok') || 'Confirm';
+        var variant = form.getAttribute('data-confirm-variant') || 'btn-primary';
+
+        openConfirm({
+            message: message,
+            title: title,
+            okLabel: okLabel,
+            variant: variant,
+            onConfirm: function () {
+                if (form.dataset.submitting === '1') {
+                    return;
+                }
+                form.dataset.submitting = '1';
+                form.dataset.confirmed = '1';
+                if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit();
+                } else {
+                    form.submit();
+                }
+            }
+        });
+    }, true);
 }

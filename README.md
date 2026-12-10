@@ -65,7 +65,6 @@ digital-tuition-qr-permit/
 â”‚
 â”œâ”€â”€ student/index.php          # Student placeholder page (Task 2)
 â”œâ”€â”€ teacher/index.php          # Teacher/Proctor placeholder page (Task 2)
-â”œâ”€â”€ cashier/index.php          # Cashier placeholder page (Task 2)
 â”‚
 â”œâ”€â”€ config/
 â”‚   â”œâ”€â”€ app.php                # Shared app settings and URL helpers
@@ -104,7 +103,7 @@ digital-tuition-qr-permit/
 ```
 
 The admin folder now contains the Task 3A management module. The student,
-teacher, and cashier folders still contain role-protected placeholder pages
+teacher folders still contain role-protected pages
 whose features belong to later tasks.
 
 ---
@@ -136,7 +135,6 @@ The schema file creates the database automatically. You can import it directly.
    | Administrator | `admin_test` | `test123` |
    | Student | `student_test` | `test123` |
    | Teacher | `teacher_test` | `test123` |
-   | Cashier | `cashier_test` | `test123` |
 
 > **Important:** import `schema.sql` only once, into an **empty/fresh** setup.
 > Do **not** re-import it on top of an existing `digital_tuition_qr_permit`
@@ -276,7 +274,7 @@ The schema contains these 16 tables:
 | Table | Purpose |
 |---|---|
 | `programs` | Academic programs offered by the school |
-| `users` | Login accounts with roles: admin, student, teacher, cashier |
+| `users` | Login accounts with roles: admin, student, teacher |
 | `student_profiles` | Student number, program, year level, and contact details |
 | `staff_profiles` | Employee number, position, and department |
 | `examination_periods` | Exam schedule, school year, semester, and status |
@@ -363,7 +361,6 @@ users (1) â”€â”€â”€â”€ (N) audit_logs
 | `admin` | `admin/index.php` | Admin pages only |
 | `student` | `student/index.php` | Student pages only |
 | `teacher` | `teacher/index.php` | Teacher/Proctor pages only |
-| `cashier` | `cashier/index.php` | Cashier pages only |
 
 Every protected page calls `requireRole(...)` on the server. Hiding links in the
 navigation is **not** used as security. A logged-in user who opens another
@@ -396,7 +393,6 @@ PowerShell, or extra script is required for a fresh install.
 | Admin | `admin_test` | `test123` |
 | Student | `student_test` | `test123` |
 | Teacher/Proctor | `teacher_test` | `test123` |
-| Cashier | `cashier_test` | `test123` |
 
 Log in with the username (or the seeded email) and password `test123`.
 
@@ -419,7 +415,6 @@ existing accounts/passwords/profiles.
 | Admin | `admin_test` | `admin.test@example.com` | `test123` |
 | Student | `student_test` | `student.test@example.com` | `test123` |
 | Teacher/Proctor | `teacher_test` | `teacher.test@example.com` | `test123` |
-| Cashier | `cashier_test` | `cashier.test@example.com` | `test123` |
 
 > Seeded automatically by a fresh `schema.sql` import. Local testing only —
 > change or delete before deploying.
@@ -437,8 +432,6 @@ Start **Apache** and **MySQL**, then open
 | 3 | Log in as `not_a_real_user` with any password | Same generic error; the page does not say the account is missing |
 | 4 | While logged in as Admin, open `admin/index.php` | Page loads normally |
 | 5 | While logged in as Student, open `admin/index.php` | **HTTP 403 Access Denied** page |
-| 6 | While logged in as Teacher, open `cashier/index.php` | **HTTP 403 Access Denied** page |
-| 7 | While logged in as Cashier, open `student/index.php` | **HTTP 403 Access Denied** page |
 | 8 | Log out, then open `admin/index.php` directly | Redirected to `login.php` |
 | 9 | Log out and press the browser Back button, then reload | Login page appears; protected page is not served from cache |
 | 10 | Log in, note the session cookie, then log out | The old session cookie no longer works; a new login creates a new session ID |
@@ -573,7 +566,7 @@ together. Use **Add Profile** when an existing student account has no profile.
 Student numbers must be unique. The edit form updates the profile in place, so
 assessment and payment history is preserved.
 
-**Staff Records:** create teacher/proctor, cashier, or administrator staff. Each
+**Staff Records:** create teacher/proctor or administrator staff. Each
 staff profile uses the existing employee number uniqueness rule and remains linked
 to its single user account. **Add Profile** is available for staff accounts created
 before Task 3A.
@@ -635,7 +628,7 @@ Import rules:
 - Required columns are checked before any row is imported.
 - Student numbers, usernames, and emails must be unique in the file and database.
 - Program codes must exist and be active.
-- Year level must be 1â€“6.
+- Year level must be 1-6.
 - Invalid and duplicate rows are shown in the preview and cannot be silently skipped.
 - Confirming the import revalidates every row before inserting.
 - The whole import uses a database transaction; each row uses a savepoint.
@@ -652,7 +645,6 @@ Start Apache and MySQL, then open
 | 1 | Log in as Admin and open `admin/index.php` | Dashboard loads with summary cards and sidebar |
 | 2 | While logged in as Student, open `admin/index.php` | HTTP 403 Access Denied |
 | 3 | While logged in as Teacher, open `admin/index.php` | HTTP 403 Access Denied |
-| 4 | While logged in as Cashier, open `admin/index.php` | HTTP 403 Access Denied |
 | 5 | **User Accounts â†’ Create User** | New account appears in the list |
 | 6 | Edit that account and change its role | New role is shown and saved |
 | 7 | Use **Deactivate** then **Activate** on the account | Status changes in the list and database |
@@ -693,7 +685,6 @@ The following modules are for later tasks and are intentionally absent:
 
 - Student dashboard features
 - Teacher QR scanner
-- Cashier payment processing
 - Payment gateway integration
 - QR code generation
 - Examination period management

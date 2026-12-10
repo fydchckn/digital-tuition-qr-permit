@@ -11,6 +11,7 @@ $mainClass = $mainClass ?? 'container app-main';
 $hideGlobalNav = $hideGlobalNav ?? false;
 
 if (!headers_sent()) {
+    header('Content-Type: text/html; charset=UTF-8');
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: SAMEORIGIN');
     header('Referrer-Policy: same-origin');

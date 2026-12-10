@@ -362,7 +362,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, $isEdit ? 'Update account informat
             <div class="alert alert-light border mt-4 mb-3 small">
                 Student accounts (including student profile details such as student number, program, year level, and section)
                 must be created and edited in <a href="<?= e(adminUrl('students.php')) ?>">Student Records</a>.
-                This page is for admin, teacher, and cashier account management.
+                This page is for admin and teacher account management.
                 Staff profile details are maintained in <a href="<?= e(adminUrl('staff.php')) ?>">Staff Records</a>.
             </div>
 

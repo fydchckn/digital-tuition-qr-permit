@@ -122,10 +122,11 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage examination periods. Perio
             <h2 class="h5 mb-0">Examination Periods</h2>
             <p class="small text-muted mb-0">Create periods, control status, and review exam/payment/permit dates.</p>
         </div>
-        <div class="d-flex gap-2">
-            <a class="btn btn-success btn-sm" href="<?= e(adminUrl('examination-period-setup.php')) ?>">Guided Setup (Period + Fees)</a>
-            <a class="btn btn-outline-dark btn-sm" href="<?= e(adminUrl('exam-sessions.php')) ?>">Exam Sessions</a>
-            <a class="btn btn-outline-success btn-sm" href="<?= e(adminUrl('examination-period-form.php')) ?>">Create Period Only</a>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-success btn-sm" href="<?= e(adminUrl('examination-period-setup.php')) ?>">Semester / Exam Setup</a>
+            <a class="btn btn-outline-primary btn-sm" href="<?= e(adminUrl('exam-sessions.php')) ?>">Exam Sessions</a>
+            <a class="btn btn-outline-secondary btn-sm" href="<?= e(adminUrl('fee-schedules.php')) ?>">Fee Schedules</a>
+            <a class="btn btn-outline-dark btn-sm" href="<?= e(adminUrl('examination-period-form.php')) ?>">Create Period Only</a>
         </div>
     </div>
     <div class="card-body border-bottom">
@@ -212,7 +213,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage examination periods. Perio
                                         <input type="hidden" name="action" value="set_status">
                                         <input type="hidden" name="period_id" value="<?= e((string) $period['id']) ?>">
                                         <input type="hidden" name="new_status" value="<?= e($nextStatus) ?>">
-                                        <button class="btn btn-sm <?= e($buttonClass) ?>" type="submit" onclick="return confirm('<?= e($actionLabel) ?> this examination period?');"><?= e($actionLabel) ?></button>
+                                        <button class="btn btn-sm <?= e($buttonClass) ?>" type="submit" data-confirm="<?= e($actionLabel) ?> this examination period?" data-confirm-title="Confirm Period Status" data-confirm-ok="<?= e($actionLabel) ?>"><?= e($actionLabel) ?></button>
                                     </form>
                                 </div>
                             </td>

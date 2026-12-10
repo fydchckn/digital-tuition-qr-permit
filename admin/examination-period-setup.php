@@ -300,7 +300,11 @@ if (isAdminPost()) {
         if ($s !== '' && $e !== '' && isValidDate($s) && isValidDate($e) && $e >= $s) {
             foreach ($periodDateRanges as $otherName => $range) {
                 if ($s <= $range['end'] && $e >= $range['start']) {
-                    $perErrors['exam_start_date'] = $name . ' dates overlap with ' . $otherName . '. Adjust exam dates so periods do not overlap.';
+                    if ($s <= $range['end']) {
+                        $perErrors['exam_start_date'] = $name . ' must start after ' . $otherName . ' ends.';
+                    } else {
+                        $perErrors['exam_start_date'] = $name . ' dates overlap with ' . $otherName . '. Adjust exam dates so periods do not overlap.';
+                    }
                     break;
                 }
             }
@@ -530,15 +534,21 @@ if (isAdminPost()) {
 }
 
 $pageTitle = 'Exam Period Setup';
-$activeAdminNav = 'periods';
+$activeAdminNav = 'setup';
 adminLayoutStart($pageTitle, $activeAdminNav, 'Configure one semester (First/Second), its 4 exam periods (Prelim/Midterm/Prefinal/Final), and fee schedules. Existing records are preserved.');
 ?>
 <?php if ($generalError !== null): ?>
     <div class="alert alert-danger"><?= e($generalError) ?></div>
 <?php endif; ?>
 
-<div class="alert alert-info">
-    <strong>Guided setup (one semester at a time):</strong> 1) Select school year + semester and click <strong>Load Existing Setup</strong> to review/edit saved values. 2) Set semester dates and Prelim/Midterm/Prefinal/Final exam dates. 3) Configure fee schedules per period (copy Prelim fees to all if same). 4) Review, then save. Existing records are preserved.
+<div class="alert alert-info d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-2">
+    <div>
+        <strong>Guided setup (one semester at a time):</strong> 1) Select school year + semester and click <strong>Load Existing Setup</strong> to review/edit saved values. 2) Set semester dates and Prelim/Midterm/Prefinal/Final exam dates. 3) Configure fee schedules per period (copy Prelim fees to all if same). 4) Review, then save. Existing records are preserved.
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-sm btn-outline-primary" href="<?= e(adminUrl('exam-sessions.php')) ?>">Exam Sessions</a>
+        <a class="btn btn-sm btn-outline-secondary" href="<?= e(adminUrl('fee-schedules.php')) ?>">Fee Schedules</a>
+    </div>
 </div>
 
 <form method="post" action="<?= e(adminUrl('examination-period-setup.php')) ?>" novalidate>
@@ -592,14 +602,16 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Configure one semester (First/Sec
                     <input type="hidden" name="period[<?= e($k) ?>][name]" value="<?= e($p['name']) ?>">
                     <div class="row g-2">
                         <div class="col-md-3">
-                            <label class="form-label">Exam Start</label>
-                            <input class="form-control<?= isset($errors['period_' . $k . '_exam_start_date']) ? ' is-invalid' : '' ?>" type="date" name="period[<?= e($k) ?>][exam_start_date]" value="<?= e($p['exam_start_date']) ?>" required>
+                            <label class="form-label" for="period_<?= e($k) ?>_exam_start_date">Exam Start</label>
+                            <input class="form-control<?= isset($errors['period_' . $k . '_exam_start_date']) ? ' is-invalid' : '' ?>" id="period_<?= e($k) ?>_exam_start_date" type="date" name="period[<?= e($k) ?>][exam_start_date]" value="<?= e($p['exam_start_date']) ?>" required data-period-key="<?= e($k) ?>" data-period-name="<?= e($name) ?>" data-date-role="start">
                             <?= adminFieldError($errors, 'period_' . $k . '_exam_start_date') ?>
+                            <div class="invalid-feedback js-date-warning" id="warn_period_<?= e($k) ?>_exam_start_date"></div>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label">Exam End</label>
-                            <input class="form-control<?= isset($errors['period_' . $k . '_exam_end_date']) ? ' is-invalid' : '' ?>" type="date" name="period[<?= e($k) ?>][exam_end_date]" value="<?= e($p['exam_end_date']) ?>" required>
+                            <label class="form-label" for="period_<?= e($k) ?>_exam_end_date">Exam End</label>
+                            <input class="form-control<?= isset($errors['period_' . $k . '_exam_end_date']) ? ' is-invalid' : '' ?>" id="period_<?= e($k) ?>_exam_end_date" type="date" name="period[<?= e($k) ?>][exam_end_date]" value="<?= e($p['exam_end_date']) ?>" required data-period-key="<?= e($k) ?>" data-period-name="<?= e($name) ?>" data-date-role="end">
                             <?= adminFieldError($errors, 'period_' . $k . '_exam_end_date') ?>
+                            <div class="invalid-feedback js-date-warning" id="warn_period_<?= e($k) ?>_exam_end_date"></div>
                         </div>
                         <div class="col-md-2">
                             <label class="form-label">Due Date (optional)</label>
@@ -614,7 +626,8 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Configure one semester (First/Sec
                         <div class="col-md-2">
                             <label class="form-label">Status</label>
                             <select class="form-select" name="period[<?= e($k) ?>][status]">
-                                <?php foreach (examPeriodStatusValues() as $st): ?><option value="<?= e($st) ?>" <?= $p['status'] === $st ? 'selected' : '' ?>><?= e(examPeriodStatusLabel($st)) ?></option><?php endforeach; ?>
+                                <?php $statusOptions = ['open', 'closed', 'completed']; if ((string)$p['status'] === 'draft') { $statusOptions = array_merge(['draft'], $statusOptions); } ?>
+                                <?php foreach ($statusOptions as $st): ?><option value="<?= e($st) ?>" <?= $p['status'] === $st ? 'selected' : '' ?>><?= e(examPeriodStatusLabel($st)) ?></option><?php endforeach; ?>
                             </select>
                         </div>
                     </div>
@@ -636,12 +649,12 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Configure one semester (First/Sec
                 <div class="border rounded p-3 mb-3">
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <h3 class="h6 mb-0"><?= e($name) ?> Fees</h3>
-                        <button class="btn btn-sm btn-outline-primary" type="submit" name="action" value="add_fee_<?= e($k) ?>">+ Add Fee Row</button>
+                        <button class="btn btn-sm btn-outline-primary" type="button" onclick="addFeeRow('<?= e($k) ?>')">+ Add Fee Row</button>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-sm align-middle mb-0">
                             <thead><tr><th>Program</th><th style="width:120px">Year</th><th style="width:130px">Section</th><th style="width:150px">Fee Name</th><th style="width:140px">Amount (PHP)</th><th style="width:110px">Active</th><th style="width:70px"></th></tr></thead>
-                            <tbody>
+                            <tbody id="fee-tbody-<?= e($k) ?>">
                                 <?php foreach ($rows as $i => $row): $pfx = 'fee_' . $k . '_' . $i . '_'; ?>
                                     <tr>
                                         <td>
@@ -677,7 +690,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Configure one semester (First/Sec
                                                 <option value="0" <?= (string) $row['is_active'] === '0' ? 'selected' : '' ?>>Inactive</option>
                                             </select>
                                         </td>
-                                        <td class="text-end"><button class="btn btn-sm btn-outline-danger" type="submit" name="action" value="remove_fee_<?= e($k) ?>_<?= $i ?>" <?= count($rows) <= 1 ? 'disabled' : '' ?>>Remove</button></td>
+                                        <td class="text-end"><button class="btn btn-sm btn-outline-danger" type="button" onclick="removeFeeRow(this)" <?= count($rows) <= 1 ? 'disabled' : '' ?>>Remove</button></td>
                                     </tr>
                                 <?php endforeach; ?>
                             </tbody>
@@ -738,4 +751,434 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Configure one semester (First/Sec
         <a class="btn btn-outline-secondary" href="<?= e(adminUrl('examination-periods.php')) ?>">Cancel</a>
     </div>
 </form>
+<script>
+function addFeeRow(periodKey) {
+    var tbody = document.getElementById('fee-tbody-' + periodKey);
+    if (!tbody) return;
+    var rows = tbody.querySelectorAll('tr');
+    if (!rows.length) return;
+    var last = rows[rows.length - 1];
+    var clone = last.cloneNode(true);
+
+    clone.querySelectorAll('input').forEach(function(el) {
+        if (el.type === 'hidden' && el.name.indexOf('[fee_id]') !== -1) {
+            el.value = '0';
+        } else if (el.type === 'number' || el.type === 'text') {
+            if (el.name.indexOf('[name]') !== -1) {
+                el.value = 'Examination Fee';
+            } else {
+                el.value = '';
+            }
+        }
+    });
+    clone.querySelectorAll('select').forEach(function(el) {
+        if (el.name.indexOf('[is_active]') !== -1) {
+            el.value = '1';
+        } else {
+            el.value = '';
+        }
+    });
+    clone.querySelectorAll('.invalid-feedback').forEach(function(el) { el.remove(); });
+    clone.querySelectorAll('.is-invalid').forEach(function(el) { el.classList.remove('is-invalid'); });
+
+    var removeBtn = clone.querySelector('button');
+    if (removeBtn) {
+        removeBtn.disabled = false;
+        removeBtn.type = 'button';
+        removeBtn.setAttribute('onclick', 'removeFeeRow(this)');
+        removeBtn.textContent = 'Remove';
+    }
+
+    tbody.appendChild(clone);
+    updateRemoveButtons(periodKey);
+}
+function removeFeeRow(btn) {
+    var row = btn.closest('tr');
+    var tbody = row ? row.parentElement : null;
+    if (!tbody) return;
+    var rows = tbody.querySelectorAll('tr');
+    if (rows.length <= 1) return;
+    row.remove();
+    // derive period key from tbody id
+    var id = tbody.id || '';
+    var key = id.replace('fee-tbody-', '');
+    if (key) updateRemoveButtons(key);
+}
+function updateRemoveButtons(periodKey) {
+    var tbody = document.getElementById('fee-tbody-' + periodKey);
+    if (!tbody) return;
+    var rows = tbody.querySelectorAll('tr');
+    rows.forEach(function(row) {
+        var btn = row.querySelector('button');
+        if (btn) btn.disabled = rows.length <= 1;
+    });
+}
+
+(function initExamDateValidation() {
+    var periodStartInputs = Array.prototype.slice.call(document.querySelectorAll('input[data-period-key][data-date-role="start"]'));
+    var periodOrder = periodStartInputs.map(function (i) { return i.getAttribute('data-period-key'); });
+    var periodNames = {};
+    periodStartInputs.forEach(function (i) { periodNames[i.getAttribute('data-period-key')] = i.getAttribute('data-period-name') || i.getAttribute('data-period-key'); });
+
+    function getInput(key, role) {
+        return document.querySelector('input[data-period-key="' + key + '"][data-date-role="' + role + '"]');
+    }
+    function getWarningEl(input) {
+        if (!input) return null;
+        var id = input.id;
+        if (!id) return null;
+        return document.getElementById('warn_' + id);
+    }
+    function showWarning(input, message) {
+        if (!input) return;
+        input.classList.add('is-invalid');
+        input.setCustomValidity(message || 'Invalid date.');
+        var warn = getWarningEl(input);
+        if (warn) {
+            warn.textContent = message || '';
+            warn.style.display = 'block';
+        }
+    }
+    function clearWarning(input) {
+        if (!input) return;
+        input.classList.remove('is-invalid');
+        input.setCustomValidity('');
+        var warn = getWarningEl(input);
+        if (warn) {
+            warn.textContent = '';
+            warn.style.display = '';
+        }
+    }
+    function parseDate(value) {
+        if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+        var d = new Date(value + 'T00:00:00');
+        if (isNaN(d.getTime())) return null;
+        return value;
+    }
+    function addDays(dateStr, days) {
+        var d = new Date(dateStr + 'T00:00:00');
+        d.setDate(d.getDate() + days);
+        var m = String(d.getMonth() + 1).padStart(2, '0');
+        var day = String(d.getDate()).padStart(2, '0');
+        return d.getFullYear() + '-' + m + '-' + day;
+    }
+    function compare(a, b) { // YYYY-MM-DD lexical works
+        if (a === b) return 0;
+        return a < b ? -1 : 1;
+    }
+    function periodName(key) { return periodNames[key] || key; }
+    function prevKey(key) {
+        var idx = periodOrder.indexOf(key);
+        return idx > 0 ? periodOrder[idx - 1] : null;
+    }
+    function nextKey(key) {
+        var idx = periodOrder.indexOf(key);
+        return (idx >= 0 && idx < periodOrder.length - 1) ? periodOrder[idx + 1] : null;
+    }
+
+    function syncEndMin(startInput, endInput) {
+        if (!endInput) return;
+        var startVal = startInput ? parseDate(startInput.value) : null;
+        if (startVal) {
+            endInput.min = startVal;
+        } else {
+            endInput.removeAttribute('min');
+        }
+    }
+
+    function validateOwnPeriod(key, changedRole) {
+        var startInput = getInput(key, 'start');
+        var endInput = getInput(key, 'end');
+        var startVal = startInput ? parseDate(startInput.value) : null;
+        var endVal = endInput ? parseDate(endInput.value) : null;
+        var name = periodName(key);
+
+        syncEndMin(startInput, endInput);
+
+        // If start changed and existing end is now invalid, keep end value but warn (no silent change).
+        if (changedRole === 'start' && startVal && endVal && compare(endVal, startVal) < 0) {
+            showWarning(endInput, 'End date cannot be earlier than the start date.');
+            // start itself may be fine unless cross-period conflict found later
+            clearWarning(startInput);
+            return { ok: false, cleared: null };
+        }
+
+        // If end changed and is before start, prevent acceptance (clear end).
+        if (changedRole === 'end' && startVal && endVal && compare(endVal, startVal) < 0) {
+            showWarning(endInput, 'End date cannot be earlier than the start date.');
+            endInput.value = '';
+            syncEndMin(startInput, endInput);
+            return { ok: false, cleared: 'end' };
+        }
+
+        // If end changed but no start yet, just clear warning on end.
+        if (changedRole === 'end' && !startVal && endVal) {
+            clearWarning(endInput);
+            return { ok: true, cleared: null };
+        }
+
+        // Clear own warnings when valid.
+        if (startVal && endVal && compare(endVal, startVal) >= 0) {
+            clearWarning(startInput);
+            clearWarning(endInput);
+        } else {
+            // Only clear the role that was changed or if no conflict
+            if (changedRole === 'start') clearWarning(startInput);
+            if (changedRole === 'end') clearWarning(endInput);
+        }
+
+        return { ok: true, cleared: null };
+    }
+
+    function validateCrossPeriod(changedKey, changedRole) {
+        // Validate in chronological order. If the changed field causes a conflict, prevent acceptance by clearing it.
+        var changedInput = getInput(changedKey, changedRole);
+        var changedVal = changedInput ? parseDate(changedInput.value) : null;
+
+        // Clear cross-period warnings first (will be re-added if still invalid).
+        periodOrder.forEach(function (key) {
+            ['start', 'end'].forEach(function (role) {
+                var input = getInput(key, role);
+                if (!input) return;
+                // don't clear if it's the end-kept-invalid case (start changed made end invalid)
+                // we'll revalidate below.
+            });
+        });
+
+        // Revalidate all boundaries in order.
+        for (var i = 1; i < periodOrder.length; i++) {
+            var prev = periodOrder[i - 1];
+            var curr = periodOrder[i];
+            var prevEnd = parseDate(getInput(prev, 'end').value);
+            var currStart = parseDate(getInput(curr, 'start').value);
+            var currEnd = parseDate(getInput(curr, 'end').value);
+            var currStartInput = getInput(curr, 'start');
+            var currEndInput = getInput(curr, 'end');
+            var prevEndInput = getInput(prev, 'end');
+
+            // Constraint: curr.start must be after prev.end
+            if (prevEnd && currStart && compare(currStart, prevEnd) <= 0) {
+                var msg = periodName(curr) + ' must start after ' + periodName(prev) + ' ends.';
+                // The changed field gets blocked if it's the one causing it.
+                if (changedKey === curr && changedRole === 'start') {
+                    showWarning(currStartInput, msg);
+                    currStartInput.value = '';
+                    currStart = null;
+                } else if (changedKey === prev && changedRole === 'end') {
+                    showWarning(prevEndInput, msg);
+                    // previous end was changed and now conflicts with next start: block acceptance of changed prev end
+                    prevEndInput.value = '';
+                    prevEnd = null;
+                } else {
+                    // Conflict caused by another field; mark the changed field's counterpart? show on changed field.
+                    if (changedKey === curr) {
+                        showWarning(currStartInput, msg);
+                    } else if (changedKey === prev) {
+                        showWarning(prevEndInput, msg);
+                    } else {
+                        showWarning(currStartInput, msg);
+                    }
+                }
+            } else {
+                // clear only if no own-period error remains
+                if (currStartInput && currStartInput.validationMessage === '' || (currStartInput && !currStartInput.classList.contains('is-invalid'))) {
+                    // keep as-is; own validation handles
+                }
+                // Clear cross-period warning on start if it was a cross-period message (safe to clear and revalidate own)
+                if (currStartInput && currStartInput.dataset.crossError === '1') {
+                    currStartInput.dataset.crossError = '';
+                }
+            }
+        }
+
+        // Second pass: set/clear cross-period messages cleanly.
+        // We'll do a full clean validation pass.
+    }
+
+    function clearAllWarnings() {
+        periodOrder.forEach(function (key) {
+            ['start', 'end'].forEach(function (role) {
+                clearWarning(getInput(key, role));
+            });
+        });
+    }
+
+    function validateAll(changedKey, changedRole) {
+        var changedInput = changedKey ? getInput(changedKey, changedRole) : null;
+        var changedOldValue = null; // not tracked; we use clearing for changed field only
+
+        // If the changed field has a new value, clear any previous rejection marker.
+        if (changedInput && changedInput.value !== '') {
+            delete changedInput.dataset.rejectedMsg;
+        }
+
+        // First: validate own periods and enforce end>=start.
+        periodOrder.forEach(function (key) {
+            syncEndMin(getInput(key, 'start'), getInput(key, 'end'));
+        });
+
+        // Own-period and cross-period validation handled in the full pass below.
+
+        // Full validation pass for all periods (without clearing user-just-changed-invalid end case incorrectly).
+        var messages = {};
+        periodOrder.forEach(function (key) {
+            messages[key] = { start: '', end: '' };
+        });
+
+        // Own period checks
+        periodOrder.forEach(function (key) {
+            var startInput = getInput(key, 'start');
+            var endInput = getInput(key, 'end');
+            var s = parseDate(startInput.value);
+            var e = parseDate(endInput.value);
+            syncEndMin(startInput, endInput);
+
+            if (s && e && compare(e, s) < 0) {
+                // end before start
+                messages[key].end = 'End date cannot be earlier than the start date.';
+            }
+        });
+
+        // Cross-period checks in order
+        for (var i = 1; i < periodOrder.length; i++) {
+            var prev = periodOrder[i - 1];
+            var curr = periodOrder[i];
+            var prevStart = parseDate(getInput(prev, 'start').value);
+            var prevEnd = parseDate(getInput(prev, 'end').value);
+            var currStart = parseDate(getInput(curr, 'start').value);
+            var currEnd = parseDate(getInput(curr, 'end').value);
+
+            if (prevEnd && currStart && compare(currStart, prevEnd) <= 0) {
+                // conflict
+                var msg = periodName(curr) + ' must start after ' + periodName(prev) + ' ends.';
+                // Decide where to show/prevent acceptance.
+                if (changedKey === curr && changedRole === 'start') {
+                    messages[curr].start = msg;
+                } else if (changedKey === prev && changedRole === 'end') {
+                    messages[prev].end = msg;
+                } else if (changedKey === prev && changedRole === 'start') {
+                    // prev start changed; prev end/curr start conflict is secondary - show on curr start if it exists, else prev end
+                    messages[curr].start = msg;
+                } else if (changedKey === curr && changedRole === 'end') {
+                    // curr end changed but start conflicts; show on curr start
+                    messages[curr].start = messages[curr].start || msg;
+                } else {
+                    messages[curr].start = messages[curr].start || msg;
+                }
+            }
+
+            // Also check full overlap (covers cases like prev range engulfing curr due to edits)
+            if (prevStart && prevEnd && currStart && currEnd && compare(prevEnd, prevStart) >= 0 && compare(currEnd, currStart) >= 0) {
+                if (compare(currStart, prevEnd) <= 0 || compare(prevStart, currEnd) <= 0 && compare(currStart, prevStart) <= 0) {
+                    var msg2 = 'This date overlaps with ' + periodName(prev) + '.';
+                    if (changedKey === curr && (changedRole === 'start' || changedRole === 'end')) {
+                        messages[curr][changedRole] = messages[curr][changedRole] || msg2;
+                    } else if (changedKey === prev && (changedRole === 'start' || changedRole === 'end')) {
+                        messages[prev][changedRole] = messages[prev][changedRole] || ('This date overlaps with ' + periodName(curr) + '.');
+                    } else {
+                        messages[curr].start = messages[curr].start || msg2;
+                    }
+                }
+            }
+        }
+
+        // Apply messages. For the changed field, prevent acceptance if invalid.
+        periodOrder.forEach(function (key) {
+            ['start', 'end'].forEach(function (role) {
+                var input = getInput(key, role);
+                if (!input) return;
+                var msg = messages[key][role];
+                if (msg) {
+                    var isChangedField = (changedKey === key && changedRole === role);
+                    var isEndInvalidatedByStart = (changedKey === key && changedRole === 'start' && role === 'end' && msg === 'End date cannot be earlier than the start date.');
+                    var isCrossPeriodOnChanged = isChangedField && msg !== 'End date cannot be earlier than the start date.';
+
+                    if (isEndInvalidatedByStart) {
+                        // Keep existing end value, show warning, require correction.
+                        showWarning(input, msg);
+                        return;
+                    }
+
+                    if (isChangedField) {
+                        // Prevent invalid selection from being accepted.
+                        input.dataset.rejectedMsg = msg;
+                        showWarning(input, msg);
+                        input.value = '';
+                        // keep min synced
+                        if (role === 'end') syncEndMin(getInput(key, 'start'), input);
+                        return;
+                    }
+
+                    // Not the changed field - show warning but do not clear.
+                    showWarning(input, msg);
+                } else {
+                    // No error for this field; keep rejection warning only for the just-rejected empty changed field.
+                    var keepRejected = (changedKey === key && changedRole === role && !input.value && input.dataset.rejectedMsg);
+                    if (keepRejected) {
+                        showWarning(input, input.dataset.rejectedMsg);
+                    } else {
+                        delete input.dataset.rejectedMsg;
+                        clearWarning(input);
+                    }
+                }
+            });
+        });
+
+        // If a changed field was rejected/cleared, keep its warning visible.
+        if (changedKey && changedRole) {
+            var changedNow = getInput(changedKey, changedRole);
+            if (changedNow && changedNow.value === '' && messages[changedKey][changedRole]) {
+                showWarning(changedNow, messages[changedKey][changedRole]);
+            }
+        }
+    }
+
+    // Attach listeners
+    periodOrder.forEach(function (key) {
+        ['start', 'end'].forEach(function (role) {
+            var input = getInput(key, role);
+            if (!input) return;
+            input.addEventListener('change', function () {
+                validateAll(key, role);
+            });
+            input.addEventListener('input', function () {
+                // Some browsers fire input for date changes; validate on change is enough but this helps.
+            });
+        });
+    });
+
+    // Initial sync/validation for existing values.
+    periodOrder.forEach(function (key) {
+        syncEndMin(getInput(key, 'start'), getInput(key, 'end'));
+    });
+    validateAll(null, null);
+
+    // Prevent form submission when date validation has blocking errors.
+    var form = document.querySelector('form.admin-page-body form, form');
+    // The page's main form is the first form? Actually there are multiple forms (logout is in layout; main is the setup form).
+    var setupForm = document.querySelector('form[method="post"] input[name="period[prelim][name]"]');
+    var mainForm = setupForm ? setupForm.closest('form') : null;
+    if (mainForm) {
+        mainForm.addEventListener('submit', function (e) {
+            validateAll(null, null);
+            var hasInvalid = false;
+            periodOrder.forEach(function (key) {
+                ['start', 'end'].forEach(function (role) {
+                    var input = getInput(key, role);
+                    if (input && (input.classList.contains('is-invalid') || !input.checkValidity())) {
+                        // only block if our warning is shown
+                        var warn = getWarningEl(input);
+                        if (warn && warn.textContent) hasInvalid = true;
+                    }
+                });
+            });
+            if (hasInvalid) {
+                e.preventDefault();
+                var first = mainForm.querySelector('input.is-invalid[data-period-key]');
+                if (first) { first.focus(); }
+            }
+        });
+    }
+})();
+</script>
 <?php adminLayoutEnd(); ?>

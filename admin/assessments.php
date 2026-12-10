@@ -23,6 +23,7 @@ $search = adminInput($_GET !== [] ? $_GET : $_POST, 'q');
 $previewRows = [];
 $previewSummary = null;
 $generationResult = null;
+$selectedPeriod = null;
 
 function loadSelectedPeriod(PDO $pdo, int $periodId): ?array
 {
@@ -168,6 +169,7 @@ if (isAdminPost()) {
         } else {
             $previewRows = $preview['rows'];
             $previewSummary = $preview['summary'];
+            $selectedPeriod = $preview['period'] ?? null;
         }
     }
 
@@ -185,6 +187,7 @@ if (isAdminPost()) {
         }
 
         $period = $preview['period'];
+        $selectedPeriod = $preview['period'] ?? null;
         if (!is_array($period) || (string) $period['status'] !== 'open') {
             setAdminFlash('danger', 'Assessments can only be generated for an OPEN examination period.');
             redirectAdmin('assessments.php?period_id=' . $selectedPeriodId);
@@ -316,6 +319,7 @@ if (isAdminPost()) {
             ];
             $previewRows = $preview['rows'];
             $previewSummary = $preview['summary'];
+            $selectedPeriod = $preview['period'] ?? $selectedPeriod;
             setAdminFlash('success', 'Assessment generation completed. Generated: ' . $generated . ', Skipped: ' . $skipped . '.');
         } catch (Throwable $exception) {
             if ($pdo->inTransaction()) {
@@ -334,7 +338,12 @@ if ($previewRows === [] && $selectedPeriodId > 0 && adminInput($_GET, 'preview')
     if ($preview['error'] === null) {
         $previewRows = $preview['rows'];
         $previewSummary = $preview['summary'];
+        $selectedPeriod = $preview['period'] ?? null;
     }
+}
+
+if ($selectedPeriod === null && $selectedPeriodId > 0) {
+    $selectedPeriod = loadSelectedPeriod($pdo, $selectedPeriodId);
 }
 
 $assessmentWhere = [];
@@ -414,7 +423,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Preview and generate student exam
                 <select class="form-select" id="program_id" name="program_id">
                     <option value="">All programs</option>
                     <?php foreach ($programs as $program): ?>
-                        <option value="<?= e((string) $program['id']) ?>" <?= $programFilter === (int) $program['id'] ? 'selected' : '' ?>><?= e((string) $program['code']) ?> ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â <?= e((string) $program['name']) ?></option>
+                        <option value="<?= e((string) $program['id']) ?>" <?= $programFilter === (int) $program['id'] ? 'selected' : '' ?>><?= e((string) $program['code']) ?> - <?= e((string) $program['name']) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -438,7 +447,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Preview and generate student exam
             </div>
             <div class="col-12 d-flex flex-wrap gap-2">
                 <button class="btn btn-outline-primary" type="submit" name="action" value="preview">Preview Eligible Students</button>
-                <button class="btn btn-success" type="submit" name="action" value="generate" onclick="return confirm('Generate assessments for ready students in the selected period? Existing assessments will be skipped.');">Generate Assessments</button>
+                <button class="btn btn-success" type="submit" name="action" value="generate" data-confirm="Generate assessments for ready students in the selected period? Existing assessments will be skipped." data-confirm-title="Generate Assessments" data-confirm-ok="Generate" data-confirm-variant="btn-success">Generate Assessments</button>
             </div>
         </form>
         <p class="small text-muted mt-3 mb-0">
@@ -460,7 +469,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Preview and generate student exam
                 <div class="col-sm-3"><div class="border rounded p-2 text-center"><div class="small text-muted">Generated</div><div class="fs-5 fw-semibold text-success"><?= e((string) $generationResult['summary']['generated']) ?></div></div></div>
                 <div class="col-sm-3"><div class="border rounded p-2 text-center"><div class="small text-muted">Skipped</div><div class="fs-5 fw-semibold"><?= e((string) $generationResult['summary']['skipped']) ?></div></div></div>
                 <div class="col-sm-3"><div class="border rounded p-2 text-center"><div class="small text-muted">Rejected</div><div class="fs-5 fw-semibold text-danger"><?= e((string) $generationResult['summary']['rejected']) ?></div></div></div>
-            </div>
+                                <td><?= e((string) $row['student_number']) ?> - <?= e((string) $row['full_name']) ?></td>
             <?php if (($generationResult['rejected'] ?? []) !== []): ?>
                 <h3 class="h6">Rejected / Not Generated</h3>
                 <div class="table-responsive">
@@ -469,7 +478,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Preview and generate student exam
                         <tbody>
                         <?php foreach ($generationResult['rejected'] as $row): ?>
                             <tr>
-                                <td><?= e((string) $row['student_number']) ?> ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â <?= e((string) $row['full_name']) ?></td>
+                                <td><?= e((string) $row['student_number']) ?> - <?= e((string) $row['full_name']) ?></td>
                                 <td><?= e((string) $row['program_code']) ?></td>
                                 <td>Y<?= e((string) $row['year_level']) ?><?= $row['section'] !== '' ? ' / ' . e((string) $row['section']) : '' ?></td>
                                 <td class="small"><?= e((string) ($row['fee_scope'] ?? 'No matching schedule')) ?></td>
@@ -516,9 +525,9 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Preview and generate student exam
                                 </td>
                                 <td><?= e($row['program_code']) ?></td>
                                 <td>Y<?= e((string) $row['year_level']) ?><?= $row['section'] !== '' ? ' / ' . e($row['section']) : '' ?></td>
-                                <td class="small"><?= e((string) ($row['fee_name'] ?? 'ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â')) ?></td>
+                                <td class="small"><?= e((string) ($row['fee_name'] ?? '-')) ?></td>
                                 <td class="small"><?= e((string) ($row['fee_scope'] ?? 'No matching schedule')) ?></td>
-                                <td><?= $row['amount'] !== null ? 'PHP ' . e(formatMoney((string) $row['amount'])) : 'ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â' ?></td>
+                                <td><?= $row['amount'] !== null ? 'PHP ' . e(formatMoney((string) $row['amount'])) : '-' ?></td>
                                 <td>
                                     <?php if ($row['status'] === 'ready'): ?>
                                         <span class="badge text-bg-success">Ready</span>

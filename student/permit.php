@@ -373,7 +373,7 @@ require __DIR__ . '/../includes/header.php';
                             If you lost it, regenerate it (this invalidates the previous QR).
                         </span>
                     </div>
-                    <form method="post" action="<?= h(appUrl('student/permit.php?assessment_id=' . urlencode((string) $selected['id']))) ?>" onsubmit="return confirm('Regenerate QR token? This will invalidate the previous active token. Continue?');">
+                    <form method="post" action="<?= h(appUrl('student/permit.php?assessment_id=' . urlencode((string) $selected['id']))) ?>" data-confirm="Regenerate QR token? This will invalidate the previous active token. Continue?" data-confirm-title="Regenerate QR Token" data-confirm-ok="Regenerate QR" data-confirm-variant="btn-warning">
                         <input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>">
                         <input type="hidden" name="action" value="generate_qr">
                         <input type="hidden" name="permit_id" value="<?= h((string) $selected['permit_id']) ?>">

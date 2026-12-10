@@ -25,7 +25,7 @@ declare(strict_types=1);
  * - Safe to run multiple times. Default mode NEVER overwrites existing
  *   accounts/passwords/profiles; it only creates missing ones.
  * - --repair-passwords is EXPLICIT and only affects admin_test, student_test,
- *   teacher_test, cashier_test (password_hash + status=active). It does NOT
+ *   teacher_test (password_hash + status=active). It does NOT
  *   change IDs/roles/names/emails/profiles and does NOT touch any other user.
  * - For LOCAL TESTING ONLY. Do not use on production data.
  * ------------------------------------------------------------------
@@ -99,16 +99,6 @@ $testAccounts = [
         ],
     ],
     [
-        'full_name' => 'Cashier Test User',
-        'username'  => 'cashier_test',
-        'email'     => 'cashier.test@example.com',
-        'role'      => 'cashier',
-        'staff'     => [
-            'employee_number' => 'TEST-CSH-0001',
-            'position'        => 'Cashier',
-            'department'      => 'Finance',
-            'contact_number'  => '0000000000',
-        ],
     ],
 ];
 
@@ -288,7 +278,7 @@ try {
             }
         }
 
-        // Staff profile (teacher/cashier; only create if missing; never overwrite)
+        // Staff profile (teacher; only create if missing; never overwrite)
         if (isset($account['staff']) && is_array($account['staff'])) {
             if (!$hasStaffProfiles) {
                 $warnings[] = 'staff_profiles table is missing; cannot create staff profile for ' . $account['username'] . '.';
@@ -332,7 +322,6 @@ try {
     echo "  admin_test   / test123  (admin)\n";
     echo "  student_test / test123  (student)\n";
     echo "  teacher_test / test123  (teacher)\n";
-    echo "  cashier_test / test123  (cashier)\n";
     if ($warnings !== []) {
         echo "\nWarnings:\n";
         foreach ($warnings as $w) {

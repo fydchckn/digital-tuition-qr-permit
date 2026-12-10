@@ -370,7 +370,7 @@ class PaymentService
         }
     }
 
-    /**
+        /**
      * Mark a pending payment as failed.
      *
      * @param array<string,mixed> $data
@@ -378,9 +378,49 @@ class PaymentService
      */
     public static function markPaymentFailed(PDO $pdo, int $paymentId, array $data = []): array
     {
+        $data['target_status'] = 'failed';
+        $data['default_message'] = 'Payment marked as failed.';
+        $data['already_message'] = 'Payment is already marked as failed.';
+        $data['default_note'] = 'Payment marked as failed.';
+        $data['audit_action'] = 'payment_failed';
+        return self::markPendingPaymentAs($pdo, $paymentId, $data);
+    }
+
+    /**
+     * Mark a pending payment as voided/cancelled (local simulation cancel).
+     *
+     * @param array<string,mixed> $data
+     * @return array<string,mixed>
+     */
+    public static function markPaymentVoided(PDO $pdo, int $paymentId, array $data = []): array
+    {
+        $data['target_status'] = 'voided';
+        $data['default_message'] = 'Payment was cancelled.';
+        $data['already_message'] = 'Payment is already voided.';
+        $data['default_note'] = 'Payment cancelled by student (simulated checkout).';
+        $data['audit_action'] = 'payment_voided';
+        return self::markPendingPaymentAs($pdo, $paymentId, $data);
+    }
+
+    /**
+     * Internal helper for pending -> failed/voided transitions.
+     *
+     * @param array<string,mixed> $data
+     * @return array<string,mixed>
+     */
+    private static function markPendingPaymentAs(PDO $pdo, int $paymentId, array $data): array
+    {
         $actorUserId = isset($data['actor_user_id']) ? (int) $data['actor_user_id'] : null;
         $notes = self::nullableString($data['notes'] ?? null);
+        $targetStatus = (string) ($data['target_status'] ?? 'failed');
+        $defaultMessage = (string) ($data['default_message'] ?? 'Payment updated.');
+        $alreadyMessage = (string) ($data['already_message'] ?? 'Payment already updated.');
+        $defaultNote = (string) ($data['default_note'] ?? 'Payment updated.');
+        $auditAction = (string) ($data['audit_action'] ?? 'payment_failed');
 
+        if (!in_array($targetStatus, ['failed', 'voided'], true)) {
+            return self::fail('Unsupported payment status transition.');
+        }
         if ($paymentId <= 0) {
             return self::fail('A valid payment is required.');
         }
@@ -393,43 +433,43 @@ class PaymentService
                 $pdo->rollBack();
                 return self::fail('Payment not found.');
             }
-            if ((string) $payment['status'] === 'failed') {
+            if ((string) $payment['status'] === $targetStatus) {
                 $pdo->rollBack();
                 return [
                     'ok' => true,
-                    'message' => 'Payment is already marked as failed.',
+                    'message' => $alreadyMessage,
                     'payment' => $payment,
-                    'already_failed' => true,
+                    'already_processed' => true,
                 ];
             }
             if ((string) $payment['status'] !== 'pending') {
                 $pdo->rollBack();
-                return self::fail('Only pending payments can be marked as failed.');
+                return self::fail('Only pending payments can be updated.');
             }
 
             $stmt = $pdo->prepare(
                 "UPDATE payments
-                 SET status = 'failed',
+                 SET status = :status,
                      paid_at = NULL
                  WHERE id = :id
                    AND status = 'pending'"
             );
-            $stmt->execute(['id' => $paymentId]);
+            $stmt->execute(['status' => $targetStatus, 'id' => $paymentId]);
             if ($stmt->rowCount() !== 1) {
                 $pdo->rollBack();
-                return self::fail('Payment could not be marked as failed.');
+                return self::fail('Payment could not be updated.');
             }
 
-            $failedPayment = self::getPaymentById($pdo, $paymentId, true);
-            self::insertPaymentEvent($pdo, $paymentId, 'note', $actorUserId, $notes ?? 'Payment marked as failed.');
+            $updatedPayment = self::getPaymentById($pdo, $paymentId, true);
+            self::insertPaymentEvent($pdo, $paymentId, 'note', $actorUserId, $notes ?? $defaultNote);
 
             $assessmentUpdate = self::recalculateAssessmentPaymentStatusInternal($pdo, (int) $payment['assessment_id']);
 
-            writeAuditLog($pdo, $actorUserId, 'payment_failed', 'payment', $paymentId, [
+            writeAuditLog($pdo, $actorUserId, $auditAction, 'payment', $paymentId, [
                 'status' => $payment['status'],
                 'paid_at' => $payment['paid_at'],
             ], [
-                'status' => 'failed',
+                'status' => $targetStatus,
                 'paid_at' => null,
             ]);
             writeAuditLog($pdo, $actorUserId, 'assessment_payment_status_updated', 'assessment', (int) $payment['assessment_id'], null, [
@@ -441,19 +481,19 @@ class PaymentService
             $pdo->commit();
             return [
                 'ok' => true,
-                'message' => 'Payment marked as failed.',
-                'payment' => $failedPayment,
+                'message' => $defaultMessage,
+                'payment' => $updatedPayment,
                 'assessment' => $assessmentUpdate,
             ];
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            return self::fail('Unable to mark payment as failed.', $e);
+            return self::fail('Unable to update payment.', $e);
         }
     }
 
-    /**
+/**
      * Recalculate assessment status from confirmed payments only.
      *
      * @return array<string,mixed>

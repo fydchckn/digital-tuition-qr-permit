@@ -21,6 +21,7 @@ $form = ['session_name' => '', 'exam_date' => '', 'start_time' => '', 'end_time'
 
 if (isAdminPost()) {
     $action = adminInput($_POST, 'action');
+    $isAjax = ((string) ($_POST['ajax'] ?? '') === '1');
     requireAdminCsrf('exam-sessions.php');
 
     if ($action === 'create') {
@@ -94,12 +95,25 @@ if (isAdminPost()) {
                     'end_time' => $form['end_time'] !== '' ? $form['end_time'] : null,
                     'is_active' => (int) $form['is_active'],
                 ]);
+                if ($isAjax) {
+                    header('Content-Type: application/json; charset=UTF-8');
+                    echo json_encode(['ok' => true, 'message' => 'Exam session saved.', 'id' => $newId]);
+                    exit;
+                }
                 setAdminFlash('success', 'Exam session added.');
                 redirectAdmin('exam-sessions.php?period_id=' . $selectedPeriodId);
             } catch (Throwable $e) {
                 error_log('Exam session create failed: ' . $e->getMessage());
                 $errors['general'] = 'Could not save the exam session. Please try again.';
             }
+        }
+
+        if ($isAjax) {
+            header('Content-Type: application/json; charset=UTF-8');
+            http_response_code(400);
+            $msg = $errors['general'] ?? ($errors['session_name'] ?? ($errors['period_id'] ?? ($errors['exam_date'] ?? ($errors['end_time'] ?? 'Please fix the highlighted errors before saving.'))));
+            echo json_encode(['ok' => false, 'message' => $msg, 'errors' => $errors]);
+            exit;
         }
     } elseif ($action === 'toggle') {
         $sessionId = (int) ($_POST['session_id'] ?? 0);
@@ -161,7 +175,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage individual subject/exam se
                 <select class="form-select" id="period_id" name="period_id" onchange="this.form.submit()">
                     <option value="0">Select period</option>
                     <?php foreach ($periods as $p): ?>
-                        <option value="<?= (int) $p['id'] ?>" <?= $selectedPeriodId === (int) $p['id'] ? 'selected' : '' ?>><?= e((string) $p['name'] . ' â€” ' . (string) $p['school_year'] . ' / ' . semesterLabel((string) $p['semester']) . ' [' . strtoupper((string) $p['status']) . ']') ?></option>
+                        <option value="<?= (int) $p['id'] ?>" <?= $selectedPeriodId === (int) $p['id'] ? 'selected' : '' ?>><?= e((string) $p['name'] . ' - ' . (string) $p['school_year'] . ' / ' . semesterLabel((string) $p['semester']) . ' [' . strtoupper((string) $p['status']) . ']') ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -175,7 +189,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage individual subject/exam se
         <div class="card shadow-sm">
             <div class="card-header bg-white"><h2 class="h6 mb-0">Add Exam Session</h2></div>
             <div class="card-body">
-                <form method="post" action="<?= e(adminUrl('exam-sessions.php')) ?>" novalidate>
+                <form method="post" action="<?= e(adminUrl('exam-sessions.php')) ?>" novalidate id="examSessionCreateForm" data-autosave="1">
                     <?= adminCsrfField() ?>
                     <input type="hidden" name="action" value="create">
                     <input type="hidden" name="period_id" value="<?= (int) $selectedPeriodId ?>">
@@ -208,7 +222,10 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage individual subject/exam se
                             <option value="0" <?= $form['is_active'] === '0' ? 'selected' : '' ?>>Inactive</option>
                         </select>
                     </div>
-                    <button class="btn btn-primary" type="submit" <?= $selectedPeriodId <= 0 ? 'disabled' : '' ?>>Add Session</button>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <button class="btn btn-primary" type="submit" <?= $selectedPeriodId <= 0 ? 'disabled' : '' ?>>Add Session</button>
+                        <span id="examSessionSaveStatus" class="small text-muted" aria-live="polite"></span>
+                    </div>
                     <?php if ($selectedPeriodId <= 0): ?><div class="form-text text-danger">Select an examination period first.</div><?php endif; ?>
                 </form>
             </div>
@@ -233,8 +250,8 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage individual subject/exam se
                                 <?php foreach ($sessions as $s): ?>
                                     <tr>
                                         <td><?= e((string) $s['session_name']) ?></td>
-                                        <td><?= e((string) ($s['exam_date'] ?? 'â€”')) ?></td>
-                                        <td><?= e(($s['start_time'] || $s['end_time']) ? (substr((string) $s['start_time'], 0, 5) . ' - ' . substr((string) $s['end_time'], 0, 5)) : 'â€”') ?></td>
+                                        <td><?= e((string) ($s['exam_date'] ?? '-')) ?></td>
+                                        <td><?= e(($s['start_time'] || $s['end_time']) ? (substr((string) $s['start_time'], 0, 5) . ' - ' . substr((string) $s['end_time'], 0, 5)) : '-') ?></td>
                                         <td><?= ((int) $s['is_active'] === 1) ? '<span class="badge text-bg-success">Active</span>' : '<span class="badge text-bg-secondary">Inactive</span>' ?></td>
                                         <td class="text-end">
                                             <form method="post" action="<?= e(adminUrl('exam-sessions.php')) ?>" class="d-inline">
@@ -258,4 +275,106 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage individual subject/exam se
         </div>
     </div>
 </div>
+<script>
+(function () {
+    var form = document.getElementById('examSessionCreateForm');
+    var statusEl = document.getElementById('examSessionSaveStatus');
+    if (!form || !statusEl) return;
+
+    var dirty = false;
+    var saving = false;
+    var saved = false;
+
+    function setStatus(text, cls) {
+        statusEl.className = 'small ' + (cls || 'text-muted');
+        statusEl.textContent = text;
+    }
+    function hasPendingChanges() {
+        if (saving || saved) return false;
+        var name = form.querySelector('[name="session_name"]');
+        var date = form.querySelector('[name="exam_date"]');
+        var st = form.querySelector('[name="start_time"]');
+        var et = form.querySelector('[name="end_time"]');
+        var active = form.querySelector('[name="is_active"]');
+        var hasName = name && name.value.trim() !== '';
+        var hasOther = (date && date.value) || (st && st.value) || (et && et.value) || (active && active.value !== '1');
+        return !!(dirty && (hasName || hasOther));
+    }
+    function markDirty() { if (!saved) { dirty = true; setStatus('Unsaved changes', 'text-warning'); } }
+    form.querySelectorAll('input,select,textarea').forEach(function (el) {
+        el.addEventListener('change', markDirty);
+        el.addEventListener('input', markDirty);
+    });
+
+    async function autoSave() {
+        if (!hasPendingChanges()) return { ok: true, skipped: true };
+        if (saving) return { ok: false, message: 'Save already in progress.' };
+        saving = true;
+        setStatus('Saving...', 'text-secondary');
+        try {
+            var fd = new FormData(form);
+            fd.set('ajax', '1');
+            var res = await fetch(form.action, {
+                method: 'POST',
+                body: fd,
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+            });
+            var data = null;
+            try { data = await res.json(); } catch (e) { data = null; }
+            if (res.ok && data && data.ok) {
+                saved = true;
+                dirty = false;
+                setStatus('Saved. Redirecting...', 'text-success');
+                return { ok: true, data: data };
+            }
+            var msg = (data && data.message) ? data.message : 'Save failed. Please fix errors and save manually.';
+            setStatus('Save failed: ' + msg, 'text-danger');
+            return { ok: false, message: msg };
+        } catch (e) {
+            setStatus('Save failed: network/error. Please save manually.', 'text-danger');
+            return { ok: false, message: 'Network error' };
+        } finally {
+            saving = false;
+        }
+    }
+
+    // Auto-save before navigating away via links/buttons that cause navigation.
+    document.addEventListener('click', function (ev) {
+        var link = ev.target.closest('a[href]');
+        if (!link) return;
+        if (link.target && link.target !== '_self') return;
+        if (link.hasAttribute('download')) return;
+        var href = link.getAttribute('href') || '';
+        if (href === '' || href.charAt(0) === '#') return;
+        if (!hasPendingChanges()) return;
+        ev.preventDefault();
+        autoSave().then(function (result) {
+            if (result.ok) {
+                window.location.href = link.href;
+            }
+            // if failed, stay on page and show message
+        });
+    }, true);
+
+    // Also intercept the period selector GET form submit (navigates away/reloads)
+    var periodForm = document.querySelector('form[method="get"][action*="exam-sessions.php"]');
+    if (periodForm) {
+        periodForm.addEventListener('submit', function (ev) {
+            if (!hasPendingChanges()) return;
+            ev.preventDefault();
+            autoSave().then(function (result) { if (result.ok) periodForm.submit(); });
+        });
+    }
+
+    window.addEventListener('beforeunload', function (e) {
+        if (!hasPendingChanges()) return;
+        e.preventDefault();
+        e.returnValue = '';
+    });
+
+    // Normal submit should mark as not-dirty
+    form.addEventListener('submit', function () { dirty = false; saved = true; setStatus('Saving...', 'text-secondary'); });
+})();
+</script>
 <?php adminLayoutEnd(); ?>

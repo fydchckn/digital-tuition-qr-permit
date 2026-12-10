@@ -274,7 +274,8 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Examination periods are never har
                 <div class="col-md-3">
                     <label class="form-label" for="status">Status</label>
                     <select class="form-select<?= isset($errors['status']) ? ' is-invalid' : '' ?>" id="status" name="status">
-                        <?php foreach (examPeriodStatusValues() as $status): ?>
+                        <?php $statusOptions = ['open', 'closed', 'completed']; if ((string)$values['status'] === 'draft') { $statusOptions = array_merge(['draft'], $statusOptions); } ?>
+                        <?php foreach ($statusOptions as $status): ?>
                             <option value="<?= e($status) ?>" <?= $values['status'] === $status ? 'selected' : '' ?>><?= e(examPeriodStatusLabel($status)) ?></option>
                         <?php endforeach; ?>
                     </select>

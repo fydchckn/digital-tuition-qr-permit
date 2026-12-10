@@ -46,7 +46,6 @@ function roleLabel(string $role): string
         'admin'   => 'Admin',
         'student' => 'Student',
         'teacher' => 'Teacher / Proctor',
-        'cashier' => 'Cashier',
     ];
 
     return $labels[$role] ?? 'Unknown Role';
@@ -61,7 +60,6 @@ function roleHomePath(string $role): string
         'admin'   => 'admin/index.php',
         'student' => 'student/index.php',
         'teacher' => 'teacher/index.php',
-        'cashier' => 'cashier/index.php',
     ];
 
     return $paths[$role] ?? 'login.php';
@@ -77,7 +75,7 @@ function isLoggedIn(): bool
     }
 
     return (int) $_SESSION['user_id'] > 0
-        && in_array((string) $_SESSION['role'], ['admin', 'student', 'teacher', 'cashier'], true);
+        && in_array((string) $_SESSION['role'], ['admin', 'student', 'teacher'], true);
 }
 
 /**

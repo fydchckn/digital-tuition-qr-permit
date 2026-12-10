@@ -12,7 +12,7 @@ $pdo = getDatabaseConnection();
 $counts = [
     'active_users'    => (int) $pdo->query("SELECT COUNT(*) FROM users WHERE status = 'active'")->fetchColumn(),
     'students'        => (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'student'")->fetchColumn(),
-    'staff'           => (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role IN ('teacher', 'cashier', 'admin')")->fetchColumn(),
+    'staff'           => (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role IN ('teacher', 'admin')")->fetchColumn(),
     'active_programs' => (int) $pdo->query('SELECT COUNT(*) FROM programs WHERE is_active = 1')->fetchColumn(),
 ];
 
@@ -55,7 +55,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage user accounts, academic re
             <div>
                 <p class="stat-label">Staff Accounts (All Statuses)</p>
                 <p class="stat-value"><?= e((string) $counts['staff']) ?></p>
-                <p class="stat-meta">Admin, teacher, and cashier accounts</p>
+                <p class="stat-meta">Admin and teacher accounts</p>
             </div>
         </div>
     </div>
@@ -102,7 +102,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage user accounts, academic re
             <span class="quick-tile-icon" aria-hidden="true"><i class="bi bi-person-badge-fill"></i></span>
             <span>
                 <span class="quick-tile-title">Staff Records</span>
-                <span class="quick-tile-sub d-block">Teacher, cashier, admin profiles</span>
+                <span class="quick-tile-sub d-block">Teacher and admin profiles</span>
             </span>
         </a>
     </div>
@@ -127,20 +127,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Manage user accounts, academic re
 
 </div>
 
-<div class="card shadow-sm mb-4">
-    <div class="card-header bg-white">
-        <h2 class="h5 mb-0">System notes</h2>
-    </div>
-    <div class="card-body">
-        <ul class="list-unstyled mb-0">
-            <li class="mb-2"><span class="badge text-bg-primary me-2">Note</span>Database connection is available for this page load (<?= e((string) $pdo->getAttribute(PDO::ATTR_DRIVER_NAME)) ?>).</li>
-            <li class="mb-2"><span class="badge text-bg-primary me-2">Note</span>Role-based access control is enforced by the application.</li>
-            <li class="mb-2"><span class="badge text-bg-primary me-2">Note</span>Password hashing is active (password hashes are never shown).</li>
-            <li class="mb-0"><span class="badge text-bg-primary me-2">Info</span>Admin can manage users, students, staff, programs, and review audit logs.</li>
-        </ul>
-        <p class="small text-muted mt-3 mb-0">These are static informational notes, not live system health checks.</p>
-    </div>
-</div>
+
 
 <div class="card shadow-sm table-card">
     <div class="card-header bg-white">

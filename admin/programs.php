@@ -120,22 +120,6 @@ $activeAdminNav = 'programs';
 adminLayoutStart($pageTitle, $activeAdminNav, 'Programs are stored in their own table. Year level and section follow the existing student profile design.');
 ?>
 <div class="row g-3 mb-4">
-    <div class="col-lg-8">
-        <div class="card shadow-sm h-100">
-            <div class="card-body">
-                <h2 class="h5">How academic records work</h2>
-                <p class="small text-muted mb-2">
-                    <strong>Programs</strong> are stored in the <code>programs</code> table and can be active or inactive.
-                    <strong>Year levels</strong> are stored as a number (1-6) on each student profile.
-                    <strong>Sections</strong> are stored as free text on each student profile.
-                </p>
-                <p class="small text-muted mb-0">
-                    This project does not have a separate section table. Following the current schema avoids
-                    duplicate academic data. Sections are suggested from values already used by students.
-                </p>
-            </div>
-        </div>
-    </div>
     <div class="col-lg-4">
         <div class="card shadow-sm h-100">
             <div class="card-body">
@@ -205,7 +189,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Programs are stored in their own 
                                         <input type="hidden" name="action" value="toggle_program">
                                         <input type="hidden" name="program_id" value="<?= e((string) $program['id']) ?>">
                                         <input type="hidden" name="new_active" value="<?= e($nextActive) ?>">
-                                        <button class="btn btn-sm <?= e($buttonClass) ?>" type="submit" onclick="return confirm('<?= e($actionLabel) ?> this program? Existing students keep their records.');">
+                                        <button class="btn btn-sm <?= e($buttonClass) ?>" type="submit" data-confirm="<?= e($actionLabel) ?> this program? Existing students keep their records." data-confirm-title="Confirm Program Status" data-confirm-ok="<?= e($actionLabel) ?>">
                                             <?= e($actionLabel) ?>
                                         </button>
                                     </form>

@@ -195,7 +195,7 @@ adminLayoutStart($pageTitle, $activeAdminNav, 'Search student accounts and maint
                                         <input type="hidden" name="user_id" value="<?= e((string) $student['id']) ?>">
                                         <input type="hidden" name="new_status" value="<?= e($nextStatus) ?>">
                                         <input type="hidden" name="redirect_to" value="<?= e($listUrl) ?>">
-                                        <button class="btn btn-sm <?= e($buttonClass) ?>" type="submit" onclick="return confirm('<?= e($actionLabel) ?> this student account?');">
+                                        <button class="btn btn-sm <?= e($buttonClass) ?>" type="submit" data-confirm="<?= e($actionLabel) ?> this student account?" data-confirm-title="Confirm Student Status" data-confirm-ok="<?= e($actionLabel) ?>">
                                             <?= e($actionLabel) ?>
                                         </button>
                                     </form>

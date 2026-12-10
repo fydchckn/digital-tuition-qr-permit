@@ -33,17 +33,17 @@
 3. Students must not call `PermitService::issuePermit()` themselves. Permit issuance remains under an authorized backend workflow.
 4. Generating a replacement QR token revokes the previous active token. The student interface must communicate this behavior and avoid unnecessary regeneration.
 
-## 3. Member 3 integration (Cashier / refunds / permits / teacher scan)
+## 3. Member 3 integration (Refunds / permits / teacher scan)
 
 ### Relevant existing methods
-- **Cashier payment posting:** `PaymentService::recordCashierPayment()`.
+- **Cashier payment posting (service retained; cashier UI removed from scope):** `PaymentService::recordCashierPayment()`.
 - **Receipt issuance:** `ReceiptService::issueReceipt()` (separate call after confirmed payment).
 - **Refund requests / issued refunds:** `CreditService::getAvailableCreditBalance()`, `CreditService::createRefundRequest()`, `CreditService::markRefundIssued()`.
 - **Permit issue/revoke:** `PermitService::issuePermit()`, `PermitService::revokePermit()`, `PermitService::evaluateEligibility()`.
 - **Teacher QR scanning:** `QRService::validateAndRecordScan()`.
 
 ### Notes
-- Cashier UI must enforce `requireRole('cashier')` (or approved role); service does not check role.
+- Cashier UI was removed from scope. `PaymentService::recordCashierPayment()` remains in the shared service for compatibility/history but has no user-facing cashier page.
 - Teacher/proctor scan UI must enforce `requireRole(['teacher','admin'])` as appropriate; service does not check role.
 - Scan history listing service does not exist; use prepared DB query on `scan_logs` if needed (coordinate before adding shared service).
 
@@ -192,7 +192,7 @@ Common return convention: associative array with at least `ok` (`bool`) and `mes
 ## 5. Integration sequences
 
 ### Cashier payment -> receipt
-1. Authorize cashier (`requireRole('cashier')`).
+1. (Cashier UI removed from scope.)
 2. Call `PaymentService::recordCashierPayment($pdo, $data)`.
 3. If `ok`, call `ReceiptService::issueReceipt($pdo, $paymentId, $actorUserId)` using returned payment id.
 4. Handle receipt separately (receipt call is its own transaction; retry safe by payment id).
@@ -242,5 +242,5 @@ Teammates may use existing DB prepared queries only where necessary and should c
 
 - **Member 1:** shared backend services and database/business rules.
 - **Member 2:** student portal and checkout UI, consuming approved backend methods.
-- **Member 3:** cashier and teacher interfaces, consuming approved backend methods.
+- **Member 3:** teacher/proctor interfaces (and any admin-side tools), consuming approved backend methods.
 - Integration changes to shared services must be coordinated with Member 1.
