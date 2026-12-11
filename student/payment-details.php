@@ -285,7 +285,7 @@ require __DIR__ . '/../includes/header.php';
       <span><div class="t1"><?= h(APP_COLLEGE_SHORT) ?> Secure Checkout</div><div class="t2">Hosted payment page</div></span>
     </a>
     <div class="d-flex gap-2 flex-wrap align-items-center">
-      <span class="badge text-bg-warning">Simulation only — no actual payment will be processed.</span>
+      <span class="badge text-bg-warning">Simulation only â€” no actual payment will be processed.</span>
       <a class="btn btn-outline-secondary btn-sm" href="<?= h(appUrl('student/checkout.php' . (is_array($payment) ? '?assessment_id=' . urlencode((string)$payment['assessment_id']) : ''))) ?>"><i class="bi bi-arrow-left"></i> Back to Checkout</a>
     </div>
   </div>
@@ -539,7 +539,7 @@ require __DIR__ . '/../includes/header.php';
   <?php endif; ?>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="<?= h(appUrl('assets/js/qrcode.min.js')) ?>"></script>
 <div id="payProcessingOverlay" style="display:none;position:fixed;inset:0;background:rgba(255,255,255,.82);backdrop-filter:blur(2px);z-index:2000;align-items:center;justify-content:center;">
   <div class="text-center p-4">
     <div class="spinner-border text-primary mb-3" role="status" style="width:2.5rem;height:2.5rem;"><span class="visually-hidden">Processing...</span></div>

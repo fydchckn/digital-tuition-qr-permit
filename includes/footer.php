@@ -39,7 +39,7 @@
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="<?= e(appUrl('assets/vendor/bootstrap/bootstrap.bundle.min.js')) ?>"></script>
     <script src="<?= e(appUrl('assets/js/main.js')) ?>?v=2026ui2"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-﻿-- Additive migration: period-based scan tracking (no drops, no destructive changes)
+-- Additive migration: period-based scan tracking (no drops, no destructive changes)
 -- Apply manually on target DB when ready.
 
 CREATE TABLE IF NOT EXISTS exam_period_scans (
@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS exam_period_scans (
     scanned_at         TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     PRIMARY KEY (id),
-    UNIQUE KEY uq_exam_period_scans_period_permit (examination_period_id, permit_id),
+    -- Unlimited successful scans per period are allowed; keep a non-unique lookup index (no UNIQUE restriction).
+    KEY idx_exam_period_scans_period_permit (examination_period_id, permit_id),
     KEY idx_exam_period_scans_permit (permit_id),
     KEY idx_exam_period_scans_token (qr_token_id),
     KEY idx_exam_period_scans_scanned_by (scanned_by_user_id),

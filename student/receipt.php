@@ -21,11 +21,25 @@ function h(?string $value): string {
 }
 
 $paymentId = (int) ($_GET['payment_id'] ?? 0);
+$receipts = [];
 
 if ($profile === null) {
     $error = 'No student profile is linked to this account.';
 } elseif ($paymentId <= 0) {
-    $error = 'Invalid receipt request.';
+    // No specific receipt requested: show the student's own confirmed receipts.
+    $listStmt = $pdo->prepare(
+        'SELECT p.id AS payment_id, p.amount, p.currency_code, p.payment_method, p.provider_reference, p.paid_at, p.created_at,
+                r.id AS receipt_id, r.receipt_number, r.issued_at,
+                ep.name AS period_name, ep.school_year, ep.semester
+         FROM payments p
+         INNER JOIN assessments a ON a.id = p.assessment_id
+         INNER JOIN examination_periods ep ON ep.id = a.examination_period_id
+         LEFT JOIN receipts r ON r.payment_id = p.id
+         WHERE a.student_id = :student_id AND p.status = \'confirmed\'
+         ORDER BY COALESCE(p.paid_at, p.created_at) DESC, p.id DESC'
+    );
+    $listStmt->execute(['student_id' => (int) $profile['id']]);
+    $receipts = $listStmt->fetchAll();
 } else {
     // Ownership + status check: payment must belong to logged-in student.
     $stmt = $pdo->prepare(
@@ -90,6 +104,55 @@ require __DIR__ . '/../includes/header.php';
     <div class="alert alert-warning app-alert" role="alert">
         <i class="bi bi-exclamation-triangle-fill app-alert-icon" aria-hidden="true"></i>
         <span><?= h($error) ?></span>
+    </div>
+<?php endif; ?>
+
+<?php if ($receipt === null && $profile !== null && $paymentId <= 0): ?>
+    <div class="card shadow-sm">
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h2 class="h6 mb-0">My Receipts</h2>
+                <p class="small text-muted mb-0">Select a confirmed payment to view its official receipt.</p>
+            </div>
+            <a class="btn btn-sm btn-outline-secondary" href="<?= h(appUrl('student/payments.php')) ?>">
+                <i class="bi bi-credit-card" aria-hidden="true"></i>
+                Payment History
+            </a>
+        </div>
+        <div class="card-body">
+            <?php if (empty($receipts)): ?>
+                <p class="text-muted mb-0">No confirmed payment receipts are available yet.</p>
+            <?php else: ?>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Receipt No.</th>
+                                <th>Exam Period</th>
+                                <th>Amount</th>
+                                <th>Paid At</th>
+                                <th class="text-end">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($receipts as $r): ?>
+                                <tr>
+                                    <td><?= h((string) ($r['receipt_number'] ?? ('Pending #' . (int) ($r['payment_id'] ?? 0)))) ?></td>
+                                    <td><?= h((string) ($r['period_name'] ?? '')) ?></td>
+                                    <td>PHP <?= h(studentFormatMoney((string) ($r['amount'] ?? '0'))) ?></td>
+                                    <td><?= h((string) ($r['paid_at'] ?? $r['created_at'] ?? '')) ?></td>
+                                    <td class="text-end">
+                                        <a class="btn btn-sm btn-outline-primary" href="<?= h(appUrl('student/receipt.php?payment_id=' . urlencode((string) ($r['payment_id'] ?? 0)))) ?>">
+                                            View Receipt
+                                        </a>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+        </div>
     </div>
 <?php endif; ?>
 

@@ -184,7 +184,7 @@ require __DIR__ . '/../includes/header.php';
         $warning = in_array($verdict, ['ALREADY_SCANNED', 'ALREADY_USED', 'EXPIRED', 'REVOKED'], true);
         $verdictClass = $ok ? 'is-valid' : ($warning ? 'is-warning' : 'is-invalid');
         $verdictIcon = $ok ? 'bi-check-circle-fill' : ($warning ? 'bi-exclamation-triangle-fill' : 'bi-x-octagon-fill');
-        $headline = $ok ? 'VALID — Entry Allowed' : $verdict . ' — Entry Not Allowed';
+        $headline = $ok ? 'VALID â€” Entry Allowed' : $verdict . ' â€” Entry Not Allowed';
         $message = (string) ($scanResult['message'] ?? ($verdictMessages[$verdict] ?? 'Scan result unavailable.'));
     ?>
     <div class="scan-verdict <?= h($verdictClass) ?> mb-4" role="status">
@@ -248,7 +248,7 @@ require __DIR__ . '/../includes/header.php';
                     <option value="0">Select examination period</option>
                     <?php foreach ($periods as $p): ?>
                         <option value="<?= (int) $p['id'] ?>" <?= $selectedPeriodId === (int) $p['id'] ? 'selected' : '' ?>>
-                            <?= h((string) $p['name'] . ' — ' . (string) $p['school_year'] . ' / ' . (string) $p['semester'] . ' [' . strtoupper((string) $p['status']) . ']') ?>
+                            <?= h((string) $p['name'] . ' â€” ' . (string) $p['school_year'] . ' / ' . (string) $p['semester'] . ' [' . strtoupper((string) $p['status']) . ']') ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -328,7 +328,7 @@ require __DIR__ . '/../includes/header.php';
 </div>
 
 <?php if ($scanMode === 'camera'): ?>
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="<?= h(appUrl('assets/vendor/html5-qrcode/html5-qrcode.min.js')) ?>"></script>
 <script>
 (function () {
     var statusEl = document.getElementById('cameraStatus');

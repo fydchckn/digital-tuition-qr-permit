@@ -42,20 +42,9 @@ if ($currentUser !== null) {
     <title><?= e($pageTitle) ?> | <?= e(APP_SHORT_NAME) ?></title>
     <link rel="icon" type="image/jpeg" href="<?= e(appLogoUrl()) ?>">
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-        rel="stylesheet"
-    >
-    <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-        rel="stylesheet"
-    >
-    <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
-        rel="stylesheet"
-    >
+    <link rel="stylesheet" href="<?= e(appUrl('assets/vendor/fonts/plus-jakarta-sans.css')) ?>">
+    <link rel="stylesheet" href="<?= e(appUrl('assets/vendor/bootstrap/bootstrap.min.css')) ?>">
+    <link rel="stylesheet" href="<?= e(appUrl('assets/vendor/bootstrap-icons/bootstrap-icons.min.css')) ?>">
     <link rel="stylesheet" href="<?= e(appUrl('assets/css/style.css')) ?>?v=2026aclc2">
 </head>
 <body class="<?= e($bodyClass) ?>">
